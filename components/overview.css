@@ -380,3 +380,20 @@
     padding-top: 6px;
   }
 }
+
+@media (min-width: 901px) {
+  .memory-covers:has(> :nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .memory-covers:has(> :nth-child(3)) .memory-frame {
+    aspect-ratio: 1.62;
+  }
+}
+@media (max-width: 650px) {
+  .memory-cover:last-child:nth-child(odd):not(:first-child) {
+    grid-column: 1 / -1;
+  }
+  .memory-cover:last-child:nth-child(odd):not(:first-child) .memory-frame {
+    aspect-ratio: 2.12;
+  }
+}

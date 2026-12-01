@@ -15,6 +15,7 @@ import type { AtlasCatalog, AtlasEntry } from "@/lib/atlas-catalog";
 import type { Journal } from "@/lib/journal";
 import AtlasMap from "./AtlasMap";
 import DatePlay from "./DatePlay";
+import { CityDateShelf, CityDateDialog } from "./CityDates";
 import { LifeCards } from "./Daily";
 import Gift from "./Gift";
 import MemoryShelf from "./MemoryShelf";
@@ -28,6 +29,7 @@ type OpenAlbum = {
   trip?: AtlasEntry["tripAlbum"];
   photo?: string;
   group?: string;
+  dateCity?: string;
 };
 const tabs = [
   { key: "atlas", name: "足迹", icon: Globe2 },
@@ -35,8 +37,21 @@ const tabs = [
   { key: "trips", name: "旅行", icon: Plane },
   { key: "letters", name: "信箱", icon: Mail },
 ] as const;
-const currentTab = (): Tab =>
-  tabs.find((t) => "#" + t.key === window.location.hash)?.key ?? "atlas";
+type Section = { kind: "dates" | "trip"; id: string };
+function readLocation() {
+  const [name, kind, rawId = ""] = window.location.hash.slice(1).split("/");
+  const tab: Tab =
+    name === "wheel"
+      ? "today"
+      : (tabs.find((t) => t.key === name)?.key ?? "atlas");
+  let section: Section | undefined;
+  if (kind === "dates" || kind === "trip") {
+    try {
+      section = { kind, id: decodeURIComponent(rawId) };
+    } catch {}
+  }
+  return { tab, section, wheel: name === "wheel" };
+}
 
 function Mark() {
   return (
@@ -68,6 +83,8 @@ export default function Home({
   const [tab, setTab] = useState<Tab>("atlas");
   const [catalog, setCatalog] = useState(initialCatalog);
   const [opened, setOpened] = useState<OpenAlbum>();
+  const [section, setSection] = useState<Section>();
+  const lastSection = useRef("");
   const [panel, setPanel] = useState("");
   const [theme, setTheme] = useState("");
   const [wishName, setWishName] = useState("");
@@ -88,8 +105,10 @@ export default function Home({
   }, []);
   useEffect(() => {
     const history = () => {
-      const wheel = window.location.hash === "#wheel";
-      setTab(wheel ? "today" : currentTab());
+      const { tab, section, wheel } = readLocation();
+      setTab(tab);
+      setSection(section);
+      if (!section) lastSection.current = "";
       setPanel(wheel ? "wheel" : "");
       setOpened(undefined);
     };
@@ -109,9 +128,23 @@ export default function Home({
   function navigate(next: Tab) {
     if (window.location.hash !== "#" + next) window.location.hash = next;
     setTab(next);
+    setSection(undefined);
     setOpened(undefined);
     setPanel("");
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function openSection(kind: Section["kind"], id: string) {
+    const hash = "#" + tab + "/" + kind + "/" + encodeURIComponent(id);
+    lastSection.current = hash;
+    window.location.hash = hash;
+  }
+  function closeSection() {
+    if (lastSection.current === window.location.hash) {
+      window.history.back();
+    } else {
+      window.history.replaceState(window.history.state, "", "#" + tab);
+      setSection(undefined);
+    }
   }
   function openAlbum(target: OpenAlbum) {
     opener.current = document.activeElement as HTMLElement;
@@ -121,9 +154,19 @@ export default function Home({
     setOpened(undefined);
     opener.current?.focus();
   }
-  const { albums } = catalog;
-  const cities = new Set(albums.flatMap((a) => a.places));
-  const photoCount = albums.reduce((n, a) => n + a.photos.length, 0);
+  const { albums, dates } = catalog;
+  const dateCities = Array.from(
+    new Map(
+      dates.map((d) => [d.city, { city: d.city, lat: d.lat, lng: d.lng }]),
+    ).values(),
+  );
+  const memories = [...albums, ...dates];
+  const cities = new Set(memories.flatMap((a) => a.places));
+  const photoCount = memories.reduce((n, a) => n + a.photos.length, 0);
+  const tripSection =
+    section?.kind === "trip"
+      ? albums.find((a) => a.id === section.id)
+      : undefined;
   function changePanel(next: string) {
     if (!next && window.location.hash === "#wheel")
       window.history.replaceState(window.history.state, "", "#today");
@@ -239,6 +282,8 @@ export default function Home({
                 </div>
                 <AtlasMap
                   primary={journal.place}
+                  dateCities={dateCities}
+                  onDateCity={(city) => openSection("dates", city)}
                   onAlbum={() => openAlbum({})}
                   onTripAlbum={(trip, group) => openAlbum({ trip, group })}
                   onWish={(id) => setPanel("wish:" + id)}
@@ -249,7 +294,11 @@ export default function Home({
               <MemoryShelf
                 albums={albums}
                 partial={catalog.partial}
-                onOpen={(a, photo) => openAlbum({ trip: a.tripAlbum, photo })}
+                onOpen={(a, photo) =>
+                  photo
+                    ? openAlbum({ trip: a.tripAlbum, photo })
+                    : openSection("trip", a.id)
+                }
                 onFirstAlbum={() => openAlbum({})}
                 region={journal.place?.region}
               />
@@ -267,6 +316,10 @@ export default function Home({
             <div className="shelf-heading">
               {tab === "today" ? <h1>两个人的日常</h1> : <h2>两个人的日常</h2>}
             </div>
+            <CityDateShelf
+              dates={dates}
+              onCity={(city) => openSection("dates", city)}
+            />
             <div className="daily-layout">
               <LifeCards
                 journal={journal}
@@ -306,16 +359,38 @@ export default function Home({
       </footer>
       {panel === "gift" && (
         <Gift
-          albums={albums}
+          albums={memories}
           onClose={() => setPanel("")}
           onLetters={() => navigate("letters")}
         />
+      )}
+      {section?.kind === "dates" && (
+        <CityDateDialog
+          city={section.id}
+          dates={dates}
+          onClose={closeSection}
+          onOpen={(entry) => {
+            if (section.id !== entry.city) {
+              const hash =
+                "#" + tab + "/dates/" + encodeURIComponent(entry.city);
+              if (lastSection.current === window.location.hash)
+                lastSection.current = hash;
+              window.history.replaceState(window.history.state, "", hash);
+              setSection({ kind: "dates", id: entry.city });
+            }
+            openAlbum({ trip: entry.tripAlbum, dateCity: entry.city });
+          }}
+        />
+      )}
+      {tripSection && (
+        <Album tripAlbum={tripSection.tripAlbum} onClose={closeSection} />
       )}
       {opened && (
         <Album
           initialPhotoId={opened.photo}
           initialGroup={opened.group}
           tripAlbum={opened.trip}
+          dateCity={opened.dateCity}
           onClose={closeAlbum}
         />
       )}

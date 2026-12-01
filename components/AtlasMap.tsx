@@ -29,11 +29,16 @@ type Wish = {
   lng?: number;
 };
 type LocatedWish = Wish & Position & { city: string };
+type DateCity = Position & { city: string };
+type AtlasCity = DateCity & { albums: Memory[]; hasDates: boolean };
+type CityList =
+  | { scope: "all" | "dates" }
+  | { scope: "city"; city: string };
 type Pin = Point & {
   key: string;
   name: string;
   wish?: LocatedWish;
-  albums?: Memory[];
+  place?: AtlasCity;
 };
 
 const world = { x: 360, y: 150, zoom: 1 };
@@ -168,11 +173,15 @@ export default function AtlasMap({
   onAlbum,
   onWish,
   onTripAlbum,
+  onDateCity,
+  dateCities = [],
   primary,
   initialTrips = [],
 }: {
   onAlbum: () => void;
   onWish?: (id: string) => void;
+  dateCities?: DateCity[];
+  onDateCity?: (city: string) => void;
   primary?: PrimaryCity;
   initialTrips?: Trip[];
   onTripAlbum?: (
@@ -190,18 +199,33 @@ export default function AtlasMap({
       : []),
     ...trips.flatMap(tripMemories),
   ];
-  const groups = new Map<string, Memory[]>();
-  for (const memory of memories) {
-    const items = groups.get(memory.city) ?? [];
-    if (!items.some((item) => item.id === memory.id)) items.push(memory);
-    groups.set(memory.city, items);
+  const groups = new Map<string, AtlasCity>();
+  for (const stop of dateCities) {
+    const city = stop.city.trim();
+    if (city && Number.isFinite(stop.lat) && Number.isFinite(stop.lng)) {
+      groups.set(city, { ...stop, city, albums: [], hasDates: true });
+    }
   }
+  for (const memory of memories) {
+    const city = memory.city.trim();
+    const place = groups.get(city) ?? {
+      city, lat: memory.lat, lng: memory.lng, albums: [], hasDates: false,
+    };
+    if (!place.albums.some((item) => item.id === memory.id)) {
+      place.albums.push(memory);
+    }
+    groups.set(city, place);
+  }
+  const cities = Array.from(groups.values());
+  const datingPlaces = cities.filter((place) => place.hasDates);
   const pins: Pin[] = [
-    ...Array.from(groups, ([name, albums]) => ({
-      ...project(albums[0]),
-      name,
-      albums,
-      key: "city:" + name,
+    ...cities.map((place) => ({
+      ...project(place),
+      name: place.hasDates
+        ? place.city + (place.albums.length ? " · 旅行与约会" : " · 约会")
+        : place.city,
+      place,
+      key: "city:" + place.city,
     })),
     ...locatedWishes.map((wish) => ({
       ...project(wish),
@@ -210,7 +234,7 @@ export default function AtlasMap({
       key: "wish:" + wish.id,
     })),
   ];
-  const [choices, setChoices] = useState<Memory[]>(),
+  const [choices, setChoices] = useState<CityList>(),
     [active, setActive] = useState<Memory>();
   const [wishList, setWishList] = useState<LocatedWish[]>();
   const openMemory = (item: Memory) => {
@@ -223,8 +247,12 @@ export default function AtlasMap({
     if (pin.wish) {
       if (onWish) onWish(pin.wish.id);
       else setWishList([pin.wish]);
-    } else if (pin.albums?.length === 1) openMemory(pin.albums[0]);
-    else if (pin.albums) setChoices(pin.albums);
+    } else if (pin.place) {
+      const { city, albums, hasDates } = pin.place;
+      if (hasDates && !albums.length && onDateCity) onDateCity(city);
+      else if (!hasDates && albums.length === 1) openMemory(albums[0]);
+      else setChoices({ scope: "city", city });
+    }
   }
 
   const viewport = useRef<HTMLDivElement>(null);
@@ -281,7 +309,10 @@ export default function AtlasMap({
     const center = view.zoom === 1 && by > 1 ? focus : view;
     setManual(bounded({ ...center, zoom: clamp(view.zoom * by, 1, 8) }));
   }
-  const openCityList = () => setChoices(Array.from(groups.values()).flat());
+  const listedCities =
+    choices?.scope === "city"
+      ? cities.filter((place) => place.city === choices.city)
+      : choices?.scope === "dates" ? datingPlaces : cities;
   return (
     <section className="atlas-map" aria-label="我们去过的地方，世界地图">
       <div
@@ -393,7 +424,10 @@ export default function AtlasMap({
         {labels.map((p) => (
           <div
             key={p.key}
-            className={p.wish ? "atlas-mark wish-mark" : "atlas-mark"}
+            className={
+              "atlas-mark" +
+              (p.wish ? " wish-mark" : p.place?.hasDates ? " date-mark" : "")
+            }
           >
             <span
               className="atlas-dot"
@@ -417,7 +451,9 @@ export default function AtlasMap({
               aria-label={
                 p.wish
                   ? "查看愿望：" + p.wish.text
-                  : "打开" + p.name + "的旅行相册"
+                  : p.place?.hasDates
+                    ? "查看" + p.place.city + (p.place.albums.length ? "的旅行与约会" : "的约会")
+                    : "打开" + p.name + "的旅行相册"
               }
               onClick={() => openPin(p)}
             >
@@ -431,11 +467,21 @@ export default function AtlasMap({
           type="button"
           className="atlas-legend"
           disabled={!groups.size}
-          onClick={openCityList}
+          onClick={() => setChoices({ scope: "all" })}
         >
           <i />
           已点亮 {groups.size} 座城市
         </button>
+        {datingPlaces.length > 0 && (
+          <button
+            type="button"
+            className="atlas-legend atlas-dates-legend"
+            onClick={() => setChoices({ scope: "dates" })}
+          >
+            <i />
+            约会城市 {datingPlaces.length} 座
+          </button>
+        )}
         {locatedWishes.length > 0 && (
           <button
             type="button"
@@ -489,12 +535,38 @@ export default function AtlasMap({
         </button>
       </div>
       {choices && (
-        <Dialog title="我们的旅行相册" onClose={() => setChoices(undefined)}>
+        <Dialog
+          title={
+            choices.scope === "city"
+              ? choices.city
+              : choices.scope === "dates" ? "我们的约会城市" : "已点亮的城市"
+          }
+          onClose={() => setChoices(undefined)}
+        >
           <div className="atlas-group">
-            {choices.map((m) => (
-              <button key={m.id + ":" + m.city} onClick={() => openMemory(m)}>
-                {m.city} · {m.title}
-              </button>
+            {listedCities.map((place) => (
+              <div key={place.city}>
+                {place.hasDates &&
+                  (onDateCity ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChoices(undefined);
+                        onDateCity(place.city);
+                      }}
+                    >
+                      {place.city} · 约会记录
+                    </button>
+                  ) : (
+                    <p>{place.city} · 约会城市</p>
+                  ))}
+                {choices.scope !== "dates" &&
+                  place.albums.map((m) => (
+                    <button key={m.id} type="button" onClick={() => openMemory(m)}>
+                      {place.city} · {m.title}
+                    </button>
+                  ))}
+              </div>
             ))}
           </div>
         </Dialog>

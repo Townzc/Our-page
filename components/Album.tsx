@@ -274,18 +274,20 @@ async function prepareUpload(file: File) {
 
 function UploadPhoto({
   groups,
+  defaultGroup,
   onDone,
   onCancel,
   trip,
 }: {
   trip?: TripAlbum;
   groups: string[];
+  defaultGroup: string;
   onDone: (photo: Photo) => void;
   onCancel: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [group, setGroup] = useState(groups[0] || "旅行随拍");
+  const [group, setGroup] = useState(groups[0] || defaultGroup);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save(event: FormEvent) {
@@ -385,11 +387,13 @@ export default function Album({
   tripAlbum,
   initialPhotoId,
   initialGroup,
+  dateCity,
 }: {
   onClose: () => void;
   tripAlbum?: TripAlbum;
   initialPhotoId?: string;
   initialGroup?: string;
+  dateCity?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<AlbumData | null>(null);
@@ -479,7 +483,7 @@ export default function Album({
     <dialog
       className="al-dialog"
       ref={ref}
-      aria-label="旅行相册"
+      aria-label={dateCity ? "约会相册" : "旅行相册"}
       onCancel={(e) => {
         e.preventDefault();
         if (active) leavePhoto();
@@ -505,11 +509,15 @@ export default function Album({
             className="al-back"
           >
             <ArrowLeft size={17} />
-            {active || upload ? "返回相册" : "返回地图"}
+            {active || upload
+              ? "返回相册"
+              : dateCity
+                ? "返回约会列表"
+                : "返回地图"}
           </button>
           <span className="al-wordmark">
             <Images size={16} />
-            旅行相册
+            {dateCity ? dateCity + "约会" : "旅行相册"}
           </span>
           <button
             onClick={closeAlbum}
@@ -570,6 +578,7 @@ export default function Album({
           </div>
         ) : upload ? (
           <UploadPhoto
+            defaultGroup={dateCity ? "约会随拍" : "旅行随拍"}
             trip={tripAlbum}
             groups={
               group
@@ -688,7 +697,9 @@ export default function Album({
             {!photos.length && (
               <div className="al-empty">
                 <Camera size={28} />
-                从第一张旅行照片开始。
+                {dateCity
+                  ? "添加这次约会的第一张照片。"
+                  : "从第一张旅行照片开始。"}
               </div>
             )}
           </>
