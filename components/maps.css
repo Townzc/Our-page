@@ -1,0 +1,672 @@
+.atlas-map {
+  --map-gold: #e8c88b;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 2.6;
+  min-height: 220px;
+  border-radius: 16px;
+  background-color: #172438;
+  background-image:
+    radial-gradient(ellipse at 73% 43%, #3c496348, transparent 50%),
+    linear-gradient(#91a7c50a 1px, transparent 1px),
+    linear-gradient(90deg, #91a7c50a 1px, transparent 1px);
+  background-size:
+    auto,
+    43px 43px,
+    43px 43px;
+  border: 1px solid #92a7c924;
+}
+.atlas-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+.atlas-paper {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 720/300;
+  top: 50%;
+  transition: transform 0.18s ease-out;
+}
+.atlas-continents {
+  object-fit: fill;
+  width: 100%;
+  height: 100%;
+  opacity: 0.95;
+  pointer-events: none;
+}
+.atlas-ocean {
+  position: absolute;
+  color: #9eb0c878;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(9px, 0.98vw, 13px);
+  letter-spacing: 0.06em;
+}
+.atlas-ocean.atlantic {
+  left: 37%;
+  top: 48%;
+}
+.atlas-ocean.pacific {
+  left: 6%;
+  top: 63%;
+}
+.atlas-ocean.indian {
+  left: 62%;
+  top: 70%;
+}
+.atlas-city {
+  position: absolute;
+  border: 0;
+  background: none;
+  color: var(--map-gold);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  transform-origin: center;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  cursor: pointer;
+  overflow: visible;
+}
+.atlas-city i {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  left: 13.5px;
+  top: 13.5px;
+  border-radius: 100%;
+  background: #ffe5aa;
+  border: 2px solid #bf9765;
+  box-shadow:
+    0 0 0 4px #f1c38230,
+    0 0 0 9px #d5ac7021,
+    0 0 26px 7px #f0bc7077;
+}
+.atlas-city span {
+  position: absolute;
+  left: 19px;
+  top: 19px;
+  transform: translate(-50%, -135%);
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  border: 1px solid #c9aa7466;
+  border-radius: 5px;
+  background: #243046f6;
+  padding: 5px 7px;
+  box-shadow: 0 4px 14px #0002;
+}
+.atlas-city b {
+  font: 500 8px/1 monospace;
+  letter-spacing: 0.12em;
+}
+.atlas-city em {
+  font: normal 12px/1 sans-serif;
+}
+.atlas-city:hover span,
+.atlas-city:focus-visible span {
+  background: #39455a;
+  outline: 1px solid var(--map-gold);
+}
+.atlas-legend,
+.atlas-north,
+.atlas-zoom {
+  position: absolute;
+  color: #c8ced9;
+}
+.atlas-legend {
+  bottom: 13px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  background: #182437c9;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.atlas-legend i {
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: #e8c88b;
+}
+.atlas-north {
+  right: 18px;
+  top: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font:
+    10px Georgia,
+    serif;
+}
+.atlas-zoom {
+  right: 14px;
+  bottom: 13px;
+  display: flex;
+  border-radius: 7px;
+  border: 1px solid #8ca0ba47;
+  overflow: hidden;
+  background: #172437de;
+}
+.atlas-zoom button {
+  height: 30px;
+  width: 30px;
+  background: none;
+  border: 0;
+  color: #e9e4d6;
+  font: 18px/1 sans-serif;
+  cursor: pointer;
+}
+.atlas-zoom button + button {
+  border-left: 1px solid #8ca0ba47;
+}
+.atlas-zoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .atlas-map {
+    min-height: 190px;
+  }
+  .atlas-ocean {
+    font-size: 8px;
+  }
+  .atlas-north {
+    top: 8px;
+    right: 10px;
+  }
+  .atlas-city span {
+    font-size: 11px;
+  }
+  .atlas-legend {
+    left: 8px;
+    bottom: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-paper {
+    transition: none;
+  }
+}
+
+.trips-page,
+.trip-dialog {
+  --ink: #f2e8d8;
+  --sub: #abb2c2;
+  --champagne: #e6c593;
+  --edge: #8c9ab43b;
+  --surface: #1c263b;
+  color: var(--ink);
+  font-family: Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.trips-page {
+  width: min(100%, 980px);
+  margin: 0 auto;
+  padding: 16px 0 40px;
+}
+.trips-page h1,
+.trips-page h2,
+.trips-page h3,
+.trip-dialog h3,
+.trips-page h4,
+.trips-page p,
+.trip-dialog p {
+  margin: 0;
+}
+.trips-page h1,
+.trips-page h2,
+.trips-page h3,
+.trip-dialog h3 {
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+}
+.trips-page h1 {
+  font-size: clamp(30px, 4vw, 46px);
+}
+.trips-page h2 {
+  font-size: clamp(22px, 3vw, 28px);
+}
+.trips-page h3,
+.trip-dialog h3 {
+  font-size: 20px;
+}
+.trip-hero,
+.trip-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.trip-hero {
+  margin: 8px 0 30px;
+}
+.trip-hero > div > p:last-child,
+.trip-topline p {
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 14px;
+}
+.trips-page .trip-kicker {
+  color: #c6a97e;
+  font:
+    10px/1.7 Georgia,
+    serif;
+  letter-spacing: 0.24em;
+  margin-bottom: 8px;
+}
+.trips-page button,
+.trip-dialog button,
+.trips-page select,
+.trip-dialog input,
+.trip-dialog textarea,
+.trip-dialog select {
+  font: inherit;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.trips-page button,
+.trip-dialog button,
+.trips-page select,
+.trip-dialog select {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #273349;
+  padding: 8px 11px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.trips-page button:hover,
+.trip-dialog button:hover {
+  border-color: #cfb48b94;
+}
+.trips-page button:disabled,
+.trip-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.trips-page button.trip-gold,
+.trip-dialog .trip-gold {
+  color: #2d2827;
+  background: #e5c499;
+  border-color: #e5c499;
+  font-weight: 600;
+  padding: 10px 17px;
+}
+.trip-blank,
+.trip-panel,
+.trip-alert {
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  background: #1b2638;
+}
+.trip-blank {
+  background:
+    radial-gradient(ellipse at 50% 15%, #37435770, transparent 65%), #1b2638;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  min-height: 335px;
+  padding: 24px;
+  gap: 15px;
+}
+.trip-blank svg {
+  color: #d6b789;
+}
+.trip-blank p,
+.trip-muted,
+.trip-caption,
+.trip-stop-body p,
+.trip-itinerary time {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.trip-panel {
+  padding: clamp(16px, 2.4vw, 27px);
+  margin-top: 18px;
+}
+.trip-tabs,
+.trip-days,
+.trip-actions,
+.trip-form-actions,
+.trip-manage,
+.trip-stop-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.trip-tabs button[aria-pressed="true"],
+.trip-days button[aria-pressed="true"],
+.trip-toggle button[aria-pressed="true"] {
+  color: var(--champagne);
+  border-color: #e6c59388;
+  background: #334052;
+}
+.trip-days {
+  margin: 22px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.trip-days button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trip-days small {
+  font: 9px/1.2 monospace;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
+}
+.trip-itinerary .trip-muted {
+  margin: 20px 0;
+}
+.trip-itinerary .trip-outline {
+  background: transparent;
+  border-style: dashed;
+  width: 100%;
+  padding: 11px;
+  color: var(--champagne);
+}
+.trip-stops {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.trip-stops li {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid #9ba8bd25;
+}
+.trip-number {
+  min-width: 26px;
+  color: var(--champagne);
+  font:
+    italic 17px/1.35 Georgia,
+    serif;
+}
+.trip-stop-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trip-stop-body h4 {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.trip-stop-body .trip-meta {
+  color: var(--champagne);
+  font-size: 12px;
+}
+.trip-stop-body p,
+.trip-topline p {
+  white-space: pre-line;
+}
+.trip-actions {
+  margin-top: 9px;
+}
+.trip-actions a,
+.trip-stop-links a {
+  color: var(--champagne);
+  font-size: 12px;
+  text-decoration: none;
+}
+.trip-actions button,
+.trip-actions select {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.trip-toggle {
+  display: flex;
+  gap: 3px;
+}
+.trip-map-frame {
+  margin-top: 16px;
+  border: 1px solid var(--edge);
+  overflow: hidden;
+  border-radius: 11px;
+  background: #152336 url("/map/world.svg") center/0 no-repeat;
+}
+.trip-map-frame svg {
+  display: block;
+  max-height: 390px;
+}
+.trip-live-map {
+  height: 310px;
+}
+.trip-map-frame p {
+  padding: 8px;
+  font-size: 12px;
+}
+.trips-page .trip-caption {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.trip-stop-links {
+  margin-top: 13px;
+}
+.trip-stop-links b {
+  font-size: 13px;
+}
+.trip-alert {
+  padding: 12px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+.trip-alert button {
+  margin-left: 8px;
+}
+.trip-alert p {
+  margin-bottom: 7px;
+}
+.trip-dialog {
+  background: #202b40;
+  border: 1px solid #7c879a77;
+  border-radius: 17px;
+  width: min(420px, calc(100% - 30px));
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 22px;
+  margin: auto;
+  box-sizing: border-box;
+  box-shadow: 0 24px 80px #080e1c80;
+}
+.trip-dialog::backdrop {
+  background: #060d1bba;
+}
+.trip-dialog .trip-topline > button {
+  font-size: 20px;
+  line-height: 1;
+  border: 0;
+  background: transparent;
+}
+.trip-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.trip-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.trip-field span {
+  font-size: 12px;
+  color: #c4cad6;
+}
+.trip-field input,
+.trip-field textarea,
+.trip-field select {
+  box-sizing: border-box;
+  background: #152033;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  width: 100%;
+  padding: 9px;
+  color: var(--ink);
+  font-size: 15px;
+  color-scheme: dark;
+}
+.trip-field textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+.trip-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.trip-manage {
+  padding-top: 15px;
+  margin-top: 17px;
+  border-top: 1px solid var(--edge);
+}
+.trip-manage button {
+  background: transparent;
+  font-size: 12px;
+}
+.trip-form .trip-map-frame {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .trips-page {
+    padding-top: 7px;
+  }
+  .trip-hero {
+    margin-bottom: 20px;
+    gap: 8px;
+  }
+  .trip-hero h1 {
+    font-size: 28px;
+  }
+  .trip-hero .trip-gold {
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+  .trip-blank {
+    min-height: 290px;
+  }
+  .trip-topline {
+    gap: 8px;
+  }
+  .trip-days {
+    gap: 5px;
+  }
+  .trip-days button {
+    padding: 7px 8px;
+  }
+  .trip-topline h2 {
+    overflow-wrap: anywhere;
+  }
+  .trip-live-map {
+    height: 250px;
+  }
+  .trip-dialog {
+    padding: 16px;
+  }
+  .trip-dialog input,
+  .trip-dialog select,
+  .trip-dialog textarea {
+    font-size: 16px;
+  }
+}
+.trip-archive-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.trip-archive-row button {
+  background: transparent;
+  color: var(--champagne);
+}
+.trip-archive-row span {
+  font-size: 12px;
+  color: var(--sub);
+}
+.atlas-group button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-top: 8px;
+}
+.atlas-map button.atlas-legend {
+  font-family: inherit;
+  color: #c8ced9;
+  border: 0;
+  cursor: pointer;
+}
+.atlas-wish i {
+  background: #24384c;
+  border: 2px solid #b6d2ce;
+  box-shadow: 0 0 0 4px #c4dddb18;
+}
+.atlas-wish span {
+  color: #d2e5df;
+  border-color: #9cbeb24d;
+  transform: translate(-50%, 25%);
+}
+.atlas-wishes-legend {
+  position: absolute;
+  bottom: 13px;
+  left: 143px;
+  border: 0;
+  color: #c8d5d7;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1.5;
+  background: #182437d9;
+  border-radius: 4px;
+  padding: 3px 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.atlas-wishes-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  border: 1px solid #b6d2ce;
+}
+.trip-visited {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 9px 13px;
+}
+.trip-visited legend,
+.trip-visited label {
+  font-size: 13px;
+}
+.trip-visited label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.trip-visited input {
+  accent-color: var(--champagne);
+}
+@media (max-width: 600px) {
+  .atlas-wishes-legend {
+    left: 113px;
+    bottom: 9px;
+  }
+}

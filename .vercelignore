@@ -1,0 +1,5 @@
+private/
+.env*
+.git/
+.next/
+node_modules/

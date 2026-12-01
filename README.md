@@ -1,0 +1,65 @@
+# Our Atlas · 我们的地图
+
+两个人的旅行手记。地图上的城市可以打开相册，旅行手册可以归档成新的足迹。首页还有每日情话、约会转盘、愿望和纪念日。信箱支持两个人互写定时信，正文、照片和语音在收件人的开启时间到达后才可读取。
+
+## 本机预览
+
+使用官方 Node.js 24 LTS 和 pnpm 11。首次启动执行以下命令。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开终端给出的本机地址。开发服务器绑定回环接口，默认进入预览身份 A，点首页日期卡右上角的设置可切换到 B，体验收件人的视角。使用生产构建进行本机验收可以运行 `pnpm build`，然后执行 `OUR_ATLAS_LOCAL=1 pnpm start`。云端始终要求登录。
+
+复制 `.env.example` 为 `.env.local`，按需录入起始城市、经纬度（纬度在前）、生日及纪念日。首页可设定另一方生日、下次见面和两人共用的日历时区。生日体验可从本机日期设置预览，正式信件依照数据库时间开启。
+
+## 照片和数据
+
+图库里可以直接添加照片，也可以通过 `uv run scripts/import-album.py /path/to/spec.json` 离线导入 HEIC、JPEG 等格式。私有导入清单示例为：
+
+```json
+{
+  "title": "旅行相册",
+  "description": "两个人的手记",
+  "cover": "first-photo",
+  "photos": [
+    {
+      "id": "first-photo",
+      "path": "photo.heic",
+      "title": "沿途风景",
+      "group": "在路上"
+    }
+  ]
+}
+```
+
+原图路径相对于清单文件。默认高清图、缩略图和展示清单存放在 `~/.local/share/our-atlas/album/`，SQLite 数据库存放在 `~/.local/share/our-page/`。网站展示图均重新编码。可用 `OUR_ATLAS_ALBUM_DIR` 和 `OUR_PAGE_DATA_DIR` 切换到独立的验收数据。
+
+运行 `python3 scripts/local-backup.py create ~/our-atlas-backup.zip` 备份本机信件、留言、行程和相册。备份包含尚未开启的信件和附件，适合保存在自己的加密磁盘。运行 `python3 scripts/local-backup.py restore ~/our-atlas-backup.zip ~/our-atlas-restored` 恢复到新目录。用下面的命令打开恢复后的版本。
+
+```sh
+OUR_PAGE_DATA_DIR="$HOME/our-atlas-restored/data" \
+OUR_ATLAS_ALBUM_DIR="$HOME/our-atlas-restored/album" pnpm dev
+```
+
+该工具使用 SQLite 一致快照，创建和恢复都要求目标尚未存在。个人日期等环境配置另行保存在私有位置。
+
+## Vercel 和 Supabase
+
+1. 在专用 Supabase 项目执行 `supabase/setup.sql`。使用 Auth 创建两个已确认的邮箱密码账号，关闭公开注册。记录两个不同的用户 UUID。
+2. 创建 private Storage bucket `our-atlas-album`，或通过 `OUR_ATLAS_ALBUM_BUCKET` 指定名称。仅服务端读取文件，bucket 无需给 anon 或 authenticated 配置直接读取规则。
+3. 在 Vercel 导入 Git 仓库，选择 Next.js 和 Node.js 24。设置示例文件所列的 Supabase URL、密钥与两个成员 UUID。将个人资料和日期作为服务端环境变量配置，使用独立的数据服务做预览。
+4. 空相册支持直接上传。迁移已导入的首站相册时，将展示用的 `manifest.json` 与被引用的 JPEG（含缩略图）导入私有 bucket 根目录，保留文件名。导入清单和原图路径留在本机。
+5. 在线地图可选。使用 Google Cloud 启用带结算的 Maps JavaScript API；给浏览器密钥限制允许域名及 API，设置配额和预算提醒，再设置 `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` 并构建。空密钥使用本地世界底图，Google 导航链接仍可打开。
+6. 部署后分别用两个账号验证相册、行程和信件开启时间。绑定自定义域名后把域名加入 Google Maps 允许列表。
+
+自然地理底图来自公共领域的 [Natural Earth](https://www.naturalearthdata.com/)。内置配乐由 Web Audio 在设备上合成。
+
+## 校验
+
+```sh
+pnpm check
+pnpm build
+```
