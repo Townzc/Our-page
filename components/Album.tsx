@@ -1,5 +1,6 @@
 "use client";
 
+import { photoUrl } from "@/lib/photo-url";
 import {
   useCallback,
   useEffect,
@@ -34,14 +35,6 @@ type Snapshot = { revision: number; value: Responses | null };
 type TripAlbum = { id: string; title: string; description: string };
 const albumUrl = (trip?: TripAlbum) =>
   "/api/album" + (trip ? "?trip=" + encodeURIComponent(trip.id) : "");
-function media(id: string, thumbnail: boolean, trip?: TripAlbum) {
-  const query = new URLSearchParams();
-  if (thumbnail) query.set("size", "thumb");
-  if (trip) query.set("trip", trip.id);
-  return (
-    "/api/media/" + encodeURIComponent(id) + (query.size ? "?" + query : "")
-  );
-}
 const blank: Responses = { likes: [], comments: [] };
 
 function PhotoImage({
@@ -61,7 +54,7 @@ function PhotoImage({
     </span>
   ) : (
     <img
-      src={media(photo.id, thumb, trip)}
+      src={photoUrl(photo.id, thumb, trip)}
       alt={photo.title}
       loading={thumb ? "lazy" : "eager"}
       decoding="async"
@@ -81,7 +74,7 @@ function PhotoNotes({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const key = "photo:" + photo.id;
+  const key = photo.discussionKey ?? "photo:" + photo.id;
   const url = "/api/state?key=" + encodeURIComponent(key);
   const refresh = useCallback(
     async (signal: AbortSignal) => {
@@ -391,17 +384,19 @@ export default function Album({
   onClose,
   tripAlbum,
   initialPhotoId,
+  initialGroup,
 }: {
   onClose: () => void;
   tripAlbum?: TripAlbum;
   initialPhotoId?: string;
+  initialGroup?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<AlbumData | null>(null);
   const [member, setMember] = useState<Member | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const [group, setGroup] = useState("");
+  const [requestedGroup, setGroup] = useState(initialGroup ?? "");
   const [selected, setSelected] = useState<string | null>(
     initialPhotoId ?? null,
   );
@@ -447,6 +442,7 @@ export default function Album({
   }, [version, tripAlbum?.id, tripAlbum?.title, tripAlbum?.description]);
   const photos = data?.photos ?? [];
   const groups = [...new Set(photos.map((p) => p.group))];
+  const group = groups.includes(requestedGroup) ? requestedGroup : "";
   const visible = group ? photos.filter((p) => p.group === group) : photos;
   const index = visible.findIndex((p) => p.id === selected);
   const active = visible[index];
@@ -478,7 +474,7 @@ export default function Album({
     ref.current?.close();
     onClose();
   }
-  const cover = photos.find((p) => p.id === data?.cover) ?? photos[0];
+  const cover = visible.find((p) => p.id === data?.cover) ?? visible[0];
   return (
     <dialog
       className="al-dialog"
@@ -575,7 +571,11 @@ export default function Album({
         ) : upload ? (
           <UploadPhoto
             trip={tripAlbum}
-            groups={groups}
+            groups={
+              group
+                ? [group, ...groups.filter((name) => name !== group)]
+                : groups
+            }
             onCancel={() => setUpload(false)}
             onDone={(photo) => {
               setData(
@@ -589,6 +589,7 @@ export default function Album({
               setGroup(photo.group);
               setUpload(false);
               setSuccess("照片已加入相册。");
+              window.dispatchEvent(new Event("our-atlas-album-updated"));
             }}
           />
         ) : !data ? (
@@ -616,7 +617,8 @@ export default function Album({
               <div className="al-place">
                 <div className="al-minor">
                   <MapPin size={14} />
-                  {photos.length} 张照片
+                  {group && group + " · "}
+                  {visible.length} 张照片
                 </div>
                 <h1>{data.title}</h1>
                 {data.description && <p>{data.description}</p>}

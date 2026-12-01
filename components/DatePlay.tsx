@@ -1,14 +1,8 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
-import {
-  Check,
-  Heart,
-  Plus,
-  Shuffle,
-  Utensils,
-  NotebookPen,
-} from "lucide-react";
+import { useState, useEffect } from "react";
+import { Check, Heart, Plus, Utensils, NotebookPen } from "lucide-react";
 import Dialog from "./Dialog";
+import FoodWheel from "./FoodWheel";
 import { useShared } from "./useShared";
 
 type Wish = {
@@ -30,67 +24,19 @@ export default function DatePlay({
   onPlan: (name: string) => void;
 }) {
   const wishes = useShared<Wish[]>("wishes", []);
-  const food = useShared<string[]>("food", [
-    "火锅",
-    "日料",
-    "小吃",
-    "面馆",
-    "烧烤",
-    "粤菜",
-  ]);
-  const [choice, setChoice] = useState(""),
-    [wish, setWish] = useState(""),
-    [menu, setMenu] = useState(""),
-    [edit, setEdit] = useState(false),
+  const [wish, setWish] = useState(""),
     [member, setMember] = useState("");
   const [pin, setPin] = useState(false),
     [city, setCity] = useState(""),
     [lat, setLat] = useState(""),
     [lng, setLng] = useState("");
-  const [activity, setActivity] = useState("");
   const isWishes = panel === "wishes" || panel.startsWith("wish:");
-  const activities = [
-    "去散步",
-    "一起拍一张照",
-    "去看夜景",
-    "找一家书店",
-    "吃一份甜品",
-    "去公园坐一会儿",
-  ];
-  const [rotation, setRotation] = useState(0),
-    [spinning, setSpinning] = useState(false);
-  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     fetch("/api/session")
       .then((r) => r.json())
       .then((s) => setMember(s.member))
       .catch(() => {});
-    return () => {
-      if (timeout.current) clearTimeout(timeout.current);
-    };
   }, []);
-  const menuItems = [
-    ...new Set(
-      menu
-        .split(/[,，、\n]/)
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  ];
-  const validMenu =
-    menuItems.length >= 2 &&
-    menuItems.length <= 12 &&
-    menuItems.every((s) => s.length <= 12);
-  const palette = [
-    "#d8b686",
-    "#718386",
-    "#ae8171",
-    "#ecd5ad",
-    "#495e65",
-    "#bb936f",
-    "#8a7972",
-    "#d9bf99",
-  ];
   async function add(
     text: string,
     place?: { city: string; lat: number; lng: number },
@@ -107,20 +53,6 @@ export default function DatePlay({
         ...place,
       },
     ]);
-  }
-  function spin() {
-    if (spinning || !food.value.length) return;
-    const n = food.value.length,
-      i = Math.floor(Math.random() * n);
-    const target = (360 - ((i + 0.5) * 360) / n) % 360;
-    setRotation(rotation + 1440 + ((target - (rotation % 360) + 360) % 360));
-    setSpinning(true);
-    setChoice("");
-    setActivity("");
-    timeout.current = setTimeout(() => {
-      setChoice(food.value[i]);
-      setSpinning(false);
-    }, 1500);
   }
   return (
     <>
@@ -295,139 +227,14 @@ export default function DatePlay({
         </Dialog>
       )}
       {panel === "wheel" && (
-        <Dialog title="今天吃什么？" onClose={() => setPanel("")}>
-          <div className="wheel-wrap">
-            <span className="wheel-pointer" />
-            <div
-              className="wheel-disc"
-              style={{
-                transform: "rotate(" + rotation + "deg)",
-                background:
-                  "conic-gradient(" +
-                  food.value
-                    .map(
-                      (_, i) =>
-                        palette[i % palette.length] +
-                        " " +
-                        (i * 100) / food.value.length +
-                        "% " +
-                        ((i + 1) * 100) / food.value.length +
-                        "%",
-                    )
-                    .join(",") +
-                  ")",
-              }}
-            >
-              {food.value.map((item, i) => (
-                <span
-                  key={item}
-                  style={{
-                    transform:
-                      "rotate(" +
-                      ((i + 0.5) * 360) / food.value.length +
-                      "deg) translateY(-79px) rotate(90deg)",
-                  }}
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-            <span className="wheel-hub">
-              <Utensils size={19} />
-            </span>
-          </div>
-          <div className="wheel-actions">
-            <p aria-live="polite">
-              {spinning
-                ? "让它转一会儿…"
-                : choice
-                  ? "今天就吃「" + choice + "」"
-                  : "指针会替我们选一家。"}
-            </p>
-            <button
-              className="ink-button"
-              disabled={spinning || !food.ready || food.pending}
-              onClick={spin}
-            >
-              <Shuffle size={15} /> 转一转
-            </button>
-            {choice && (
-              <button
-                className="text-action"
-                onClick={() =>
-                  setActivity(
-                    activities[Math.floor(Math.random() * activities.length)],
-                  )
-                }
-              >
-                {activity
-                  ? "吃完" + activity + " · 重抽"
-                  : "吃完做什么？也抽一个"}
-              </button>
-            )}
-            {choice && (
-              <button
-                className="outline-button"
-                disabled={!wishes.ready || wishes.pending}
-                onClick={async () => {
-                  if (
-                    await add(
-                      "一起去吃" +
-                        choice +
-                        (activity ? "，然后" + activity : ""),
-                    )
-                  )
-                    setPanel("wishes");
-                }}
-              >
-                加入约会愿望
-              </button>
-            )}
-            <button
-              className="text-action"
-              disabled={spinning}
-              onClick={() => {
-                setEdit(!edit);
-                setMenu(food.value.join("、"));
-              }}
-            >
-              编辑备选餐厅
-            </button>
-          </div>
-          {edit && (
-            <form
-              className="paper-form"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (validMenu && (await food.save(menuItems))) {
-                  setEdit(false);
-                  setChoice("");
-                }
-              }}
-            >
-              <label>
-                输入 2–12 项，每项最多 12 字，用顿号分开
-                <textarea
-                  required
-                  value={menu}
-                  onChange={(e) => {
-                    e.target.setCustomValidity("");
-                    setMenu(e.target.value);
-                  }}
-                />
-              </label>
-              <button
-                className="ink-button"
-                disabled={spinning || food.pending || !validMenu}
-              >
-                保存菜单
-              </button>
-            </form>
-          )}
-          {(food.error || wishes.error) && (
-            <p role="alert">{food.error || wishes.error}</p>
-          )}
-        </Dialog>
+        <FoodWheel
+          onClose={() => setPanel("")}
+          canSaveWish={wishes.ready && !wishes.pending}
+          wishError={wishes.error}
+          onSaveWish={async (text) => {
+            if (await add(text)) setPanel("wishes");
+          }}
+        />
       )}
     </>
   );

@@ -37,8 +37,10 @@ export type Trip = {
   days: Day[];
   footprint?: MapPoint & {
     city: string;
+    group?: string;
     visited?: { id: string; name: string; day: string }[];
   };
+  extraFootprints?: (MapPoint & { city: string; group?: string })[];
 };
 type Snapshot = { value: Trip[] | null; revision: number };
 type Editor =
@@ -316,6 +318,9 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
       const snapshot: Snapshot = await response.json();
       setRevision(snapshot.revision);
       window.dispatchEvent(new Event("our-page-trips-saved"));
+      window.dispatchEvent(
+        new CustomEvent("our-page-state-updated", { detail: "trips" }),
+      );
       setStatus("ready");
     } catch {
       setStatus("unsaved");
@@ -1190,6 +1195,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
               updateTrip({
                 ...trip,
                 footprint: {
+                  ...trip.footprint,
                   visited: trip.days.flatMap((d) =>
                     d.stops
                       .filter((stop) => archive.visited.includes(stop.id))

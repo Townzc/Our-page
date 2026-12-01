@@ -1,11 +1,12 @@
 import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { HttpError } from "./private-api";
 
 export type Photo = {
   id: string;
+  discussionKey?: string;
   title: string;
   group: string;
   width: number;
@@ -102,12 +103,15 @@ async function putAsset(name: string, bytes: Uint8Array, contentType: string) {
   }
 }
 
-export function albumPrefix(request: Request) {
-  const trip = new URL(request.url).searchParams.get("trip");
-  if (trip === null) return "";
+export function tripAlbumPrefix(trip: string) {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(trip))
     throw new HttpError(400, "旅行编号无效。");
   return "trips/" + trip + "/";
+}
+
+export function albumPrefix(request: Request) {
+  const trip = new URL(request.url).searchParams.get("trip");
+  return trip === null ? "" : tripAlbumPrefix(trip);
 }
 
 async function listUploads(prefix: string) {
@@ -146,9 +150,16 @@ async function manifest(prefix: string): Promise<Manifest> {
   return value ? (JSON.parse(value.toString("utf8")) as Manifest) : empty;
 }
 
-function publicPhoto(photo: StoredPhoto): Photo {
+function publicPhoto(photo: StoredPhoto, prefix: string): Photo {
   const { id, title, group, width, height } = photo;
-  return { id, title, group, width, height };
+  const metadata = { id, title, group, width, height };
+  // Imported IDs are local to their album. Existing primary IDs and unique
+  // uploaded UUIDs keep their saved discussion threads.
+  if (!prefix || uid.test(id)) return metadata;
+  const digest = createHash("sha256")
+    .update(prefix + id)
+    .digest("hex");
+  return { ...metadata, discussionKey: "photo.trip:" + digest };
 }
 
 export async function readAlbum(prefix = ""): Promise<AlbumData> {
@@ -167,7 +178,9 @@ export async function readAlbum(prefix = ""): Promise<AlbumData> {
           ) as StoredPhoto,
       ),
   );
-  const photos = [...base.photos, ...extra].map(publicPhoto);
+  const photos = [...base.photos, ...extra].map((photo) =>
+    publicPhoto(photo, prefix),
+  );
   return {
     title: base.title,
     description: base.description,
@@ -223,5 +236,5 @@ export async function storeUpload(
     Buffer.from(JSON.stringify(photo)),
     "application/json",
   );
-  return publicPhoto(photo);
+  return publicPhoto(photo, prefix);
 }

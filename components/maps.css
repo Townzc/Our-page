@@ -1,22 +1,20 @@
 .atlas-map {
-  --map-gold: #e8c88b;
+  --map-gold: #ebd3a0;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   width: 100%;
-  aspect-ratio: 2.6;
-  min-height: 220px;
-  border-radius: 16px;
-  background-color: #172438;
-  background-image:
-    radial-gradient(ellipse at 73% 43%, #3c496348, transparent 50%),
-    linear-gradient(#91a7c50a 1px, transparent 1px),
-    linear-gradient(90deg, #91a7c50a 1px, transparent 1px);
-  background-size:
-    auto,
-    43px 43px,
-    43px 43px;
-  border: 1px solid #92a7c924;
+  min-height: 266px;
+  aspect-ratio: 2.15;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(
+    ellipse at 69% 46%,
+    #273c46 0%,
+    #1c313d 43%,
+    #182c39 80%
+  );
+  color: #f1ebdb;
 }
 .atlas-viewport {
   position: absolute;
@@ -24,181 +22,245 @@
   overflow: hidden;
   user-select: none;
 }
-.atlas-paper {
+.atlas-paper,
+.atlas-graticule,
+.atlas-leaders {
   position: absolute;
-  width: 100%;
-  aspect-ratio: 720/300;
-  top: 50%;
-  transition: transform 0.18s ease-out;
-}
-.atlas-continents {
-  object-fit: fill;
-  width: 100%;
-  height: 100%;
-  opacity: 0.95;
   pointer-events: none;
 }
-.atlas-ocean {
+.atlas-continents {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: sepia(0.34) saturate(0.79) hue-rotate(319deg) brightness(1.13);
+  opacity: 0.96;
+}
+.atlas-graticule {
+  inset: 0;
+  background-image:
+    linear-gradient(to right, #bbccc51b 1px, transparent 1px),
+    linear-gradient(to bottom, #bbccc51b 1px, transparent 1px);
+  background-size: 8.333333% 20%;
+  background-position:
+    0 0,
+    0 16%;
+}
+.atlas-ocean-label {
   position: absolute;
-  color: #9eb0c878;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-size: clamp(9px, 0.98vw, 13px);
-  letter-spacing: 0.06em;
+  color: #c3d2d163;
+  pointer-events: none;
+  font:
+    italic 12px/1 Georgia,
+    serif;
+  letter-spacing: 0.05em;
+  transform: translate(-50%, -50%);
 }
-.atlas-ocean.atlantic {
-  left: 37%;
-  top: 48%;
+.atlas-leaders {
+  inset: 0;
+  overflow: visible;
 }
-.atlas-ocean.pacific {
-  left: 6%;
-  top: 63%;
+.atlas-leaders line {
+  stroke: #ddc388;
+  stroke-width: 1;
+  opacity: 0.84;
 }
-.atlas-ocean.indian {
-  left: 62%;
-  top: 70%;
+.atlas-route {
+  stroke: #e1c38a;
+  stroke-width: 1.3;
+  stroke-dasharray: 3 4;
+  fill: none;
+}
+.atlas-dot {
+  position: absolute;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #f2d49a;
+  border: 1.5px solid #f9e7be;
+  box-shadow:
+    0 0 0 3px #ebc78035,
+    0 0 0 6px #d9b67518,
+    0 0 18px 4px #d3b47545;
+  pointer-events: none;
+}
+.atlas-mark.wish-mark .atlas-dot {
+  background: #1c313e;
+  border: 1.5px solid #c5d5ce;
+  box-shadow: 0 0 0 3px #bed0ce20;
+}
+.atlas-pin-target {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
 }
 .atlas-city {
   position: absolute;
-  border: 0;
-  background: none;
-  color: var(--map-gold);
-  padding: 0;
-  display: flex;
-  align-items: center;
-  transform-origin: center;
-  width: 38px;
-  height: 38px;
-  margin: -19px 0 0 -19px;
+  z-index: 3;
+  display: block;
+  height: 27px;
+  padding: 0 6px;
+  border: 1px solid #cfbb8666;
+  border-radius: 4px;
+  font:
+    550 12px/25px "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: #f4e0b1;
+  background: #243b45f5;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   cursor: pointer;
-  overflow: visible;
+  box-shadow: 0 2px 6px #0a151d35;
 }
-.atlas-city i {
+.atlas-city:hover,
+.atlas-city:focus-visible {
+  background: #e4cfa2;
+  color: #1a2c35;
+}
+.atlas-mark.wish-mark .atlas-city {
+  color: #d0e0d8;
+  border-color: #a3b6ad88;
+}
+.atlas-legend-bar {
   position: absolute;
-  width: 11px;
-  height: 11px;
-  box-sizing: border-box;
-  left: 13.5px;
-  top: 13.5px;
-  border-radius: 100%;
-  background: #ffe5aa;
-  border: 2px solid #bf9765;
-  box-shadow:
-    0 0 0 4px #f1c38230,
-    0 0 0 9px #d5ac7021,
-    0 0 26px 7px #f0bc7077;
-}
-.atlas-city span {
-  position: absolute;
-  left: 19px;
-  top: 19px;
-  transform: translate(-50%, -135%);
-  width: max-content;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  border: 1px solid #c9aa7466;
-  border-radius: 5px;
-  background: #243046f6;
-  padding: 5px 7px;
-  box-shadow: 0 4px 14px #0002;
-}
-.atlas-city b {
-  font: 500 8px/1 monospace;
-  letter-spacing: 0.12em;
-}
-.atlas-city em {
-  font: normal 12px/1 sans-serif;
-}
-.atlas-city:hover span,
-.atlas-city:focus-visible span {
-  background: #39455a;
-  outline: 1px solid var(--map-gold);
-}
-.atlas-legend,
-.atlas-north,
-.atlas-zoom {
-  position: absolute;
-  color: #c8ced9;
-}
-.atlas-legend {
-  bottom: 13px;
+  bottom: 14px;
   left: 16px;
   display: flex;
+  gap: 9px;
   align-items: center;
-  gap: 8px;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  background: #182437c9;
-  padding: 3px 6px;
-  border-radius: 4px;
+  max-width: calc(100% - 168px);
 }
-.atlas-legend i {
+.atlas-legend,
+.atlas-wishes-legend {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  color: #e0dacb;
+  background: #182d38df;
+  white-space: nowrap;
+  font:
+    500 11px/1.4 "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.04em;
+  padding: 5px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.atlas-legend i,
+.atlas-wishes-legend i {
   width: 6px;
   height: 6px;
-  border-radius: 100%;
-  background: #e8c88b;
+  background: #dfc38a;
+  border-radius: 50%;
+  display: inline-block;
+}
+.atlas-wishes-legend i {
+  background: transparent;
+  border: 1px solid #b4ccc3;
 }
 .atlas-north {
+  position: absolute;
   right: 18px;
   top: 14px;
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: 2px;
+  color: #e2d6b8;
   font:
-    10px Georgia,
+    10px/1 Georgia,
     serif;
+  pointer-events: none;
 }
 .atlas-zoom {
-  right: 14px;
+  position: absolute;
   bottom: 13px;
+  right: 14px;
   display: flex;
-  border-radius: 7px;
-  border: 1px solid #8ca0ba47;
+  align-items: center;
+  border: 1px solid #9eafac55;
+  border-radius: 5px;
   overflow: hidden;
-  background: #172437de;
+  background: #192d38e8;
 }
 .atlas-zoom button {
-  height: 30px;
-  width: 30px;
-  background: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 31px;
+  color: #e4e4db;
   border: 0;
-  color: #e9e4d6;
-  font: 18px/1 sans-serif;
+  background: transparent;
+  padding: 0;
   cursor: pointer;
 }
 .atlas-zoom button + button {
-  border-left: 1px solid #8ca0ba47;
+  border-left: 1px solid #b7c6c12e;
+}
+.atlas-zoom button:hover:not(:disabled) {
+  background: #ffffff17;
 }
 .atlas-zoom button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
+}
+.atlas-map button:focus-visible {
+  outline: 2px solid #f0cf91;
+  outline-offset: -2px;
+}
+.atlas-group button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-radius: 4px;
+  border: 1px solid #233b412e;
+  background: #f8f5ed;
+  color: #273b43;
 }
 @media (max-width: 600px) {
   .atlas-map {
-    min-height: 190px;
+    min-height: 230px;
   }
-  .atlas-ocean {
-    font-size: 8px;
+  .atlas-legend-bar {
+    left: 8px;
+    bottom: 10px;
+    gap: 0;
+    flex-wrap: wrap;
+    max-width: calc(100% - 154px);
+  }
+  .atlas-zoom {
+    right: 9px;
+    bottom: 10px;
+  }
+  .atlas-zoom button {
+    width: 31px;
+    height: 32px;
   }
   .atlas-north {
-    top: 8px;
-    right: 10px;
+    right: 11px;
+    top: 9px;
   }
-  .atlas-city span {
-    font-size: 11px;
+  .atlas-legend,
+  .atlas-wishes-legend {
+    font-size: 10px;
   }
-  .atlas-legend {
-    left: 8px;
-    bottom: 9px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .atlas-paper {
-    transition: none;
+  .atlas-ocean-label {
+    font-size: 9px;
   }
 }
 
@@ -600,51 +662,6 @@
   font-size: 12px;
   color: var(--sub);
 }
-.atlas-group button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin-top: 8px;
-}
-.atlas-map button.atlas-legend {
-  font-family: inherit;
-  color: #c8ced9;
-  border: 0;
-  cursor: pointer;
-}
-.atlas-wish i {
-  background: #24384c;
-  border: 2px solid #b6d2ce;
-  box-shadow: 0 0 0 4px #c4dddb18;
-}
-.atlas-wish span {
-  color: #d2e5df;
-  border-color: #9cbeb24d;
-  transform: translate(-50%, 25%);
-}
-.atlas-wishes-legend {
-  position: absolute;
-  bottom: 13px;
-  left: 143px;
-  border: 0;
-  color: #c8d5d7;
-  font-family: inherit;
-  font-size: 10px;
-  line-height: 1.5;
-  background: #182437d9;
-  border-radius: 4px;
-  padding: 3px 6px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-}
-.atlas-wishes-legend i {
-  width: 7px;
-  height: 7px;
-  border-radius: 100%;
-  border: 1px solid #b6d2ce;
-}
 .trip-visited {
   display: grid;
   gap: 8px;
@@ -663,10 +680,4 @@
 }
 .trip-visited input {
   accent-color: var(--champagne);
-}
-@media (max-width: 600px) {
-  .atlas-wishes-legend {
-    left: 113px;
-    bottom: 9px;
-  }
 }

@@ -1,39 +1,42 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  ChevronLeft,
-  ChevronRight,
   Globe2,
-  House,
-  Images,
+  Heart,
   Mail,
-  Map,
-  MapPin,
   Plane,
 } from "lucide-react";
 import dynamic from "next/dynamic";
+import type { AtlasCatalog, AtlasEntry } from "@/lib/atlas-catalog";
 import type { Journal } from "@/lib/journal";
-import Gift from "./Gift";
-import type { AlbumData } from "@/lib/album-storage";
 import AtlasMap from "./AtlasMap";
-import Music from "./Music";
-import { LifeCards } from "./Daily";
 import DatePlay from "./DatePlay";
+import { LifeCards } from "./Daily";
+import Gift from "./Gift";
+import MemoryShelf from "./MemoryShelf";
+import Music from "./Music";
+import "./overview.css";
 const Album = dynamic(() => import("./Album"));
 const Trips = dynamic(() => import("./Trips"));
 const Letters = dynamic(() => import("./Letters"));
-type Tab = "today" | "atlas" | "trips" | "letters";
+type Tab = "atlas" | "today" | "trips" | "letters";
+type OpenAlbum = {
+  trip?: AtlasEntry["tripAlbum"];
+  photo?: string;
+  group?: string;
+};
 const tabs = [
-  { key: "today", name: "今天", icon: House },
   { key: "atlas", name: "足迹", icon: Globe2 },
+  { key: "today", name: "日常", icon: Heart },
   { key: "trips", name: "旅行", icon: Plane },
   { key: "letters", name: "信箱", icon: Mail },
 ] as const;
-const readTab = (): Tab =>
-  tabs.find((t) => "#" + t.key === window.location.hash)?.key || "today";
+const currentTab = (): Tab =>
+  tabs.find((t) => "#" + t.key === window.location.hash)?.key ?? "atlas";
 
 function Mark() {
   return (
@@ -56,175 +59,106 @@ function Mark() {
 }
 
 export default function Home({
-  album: initial,
+  initialCatalog,
   journal,
 }: {
-  album: AlbumData;
+  initialCatalog: AtlasCatalog;
   journal: Journal;
 }) {
-  const [tab, setTab] = useState<Tab>("today"),
-    [view, setView] = useState<"map" | "photos">("map"),
-    [album, setAlbum] = useState(initial);
-  const [showAlbum, setShowAlbum] = useState(false),
-    [initialPhoto, setPhoto] = useState<string>(),
-    [slide, setSlide] = useState(0);
-  const [panel, setPanel] = useState(""),
-    [theme, setTheme] = useState(""),
-    [wishName, setWishName] = useState("");
-
+  const [tab, setTab] = useState<Tab>("atlas");
+  const [catalog, setCatalog] = useState(initialCatalog);
+  const [opened, setOpened] = useState<OpenAlbum>();
+  const [panel, setPanel] = useState("");
+  const [theme, setTheme] = useState("");
+  const [wishName, setWishName] = useState("");
   const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    const update = () => {
-      setTab(readTab());
-      setShowAlbum(false);
-      setPanel("");
-    };
-    update();
-    window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
-  }, []);
-  function navigate(next: Tab) {
-    setTab(next);
-    setShowAlbum(false);
-    setPanel("");
-    if (window.location.hash !== "#" + next) window.location.hash = next;
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }
-  function openAlbum(id?: string) {
-    opener.current = document.activeElement as HTMLElement;
-    setPhoto(id);
-    setShowAlbum(true);
-  }
-  const closeAlbum = useCallback(() => {
-    setShowAlbum(false);
-    opener.current?.focus();
-    fetch("/api/album", { cache: "no-store" })
+  const catalogRequest = useRef<AbortController | null>(null);
+  const refreshCatalog = useCallback(() => {
+    catalogRequest.current?.abort();
+    const controller = new AbortController();
+    catalogRequest.current = controller;
+    fetch("/api/atlas", { cache: "no-store", signal: controller.signal })
       .then(async (r) => {
-        if (r.ok) setAlbum(await r.json());
+        if (r.ok) {
+          const next = await r.json();
+          if (!controller.signal.aborted) setCatalog(next);
+        }
       })
       .catch(() => {});
   }, []);
-
-  const place = journal.place,
-    hasPhotos = album.photos.length > 0;
-  const portraits = album.photos.filter(
-    (p) => p.group === album.photos[0]?.group && p.width >= p.height,
-  );
-  const extra = album.photos.find((p) => p.group !== album.photos[0]?.group);
-  const slides = [...portraits, ...(extra ? [extra] : [])].slice(0, 4);
-  const active = slides[slide % Math.max(slides.length, 1)] ?? album.photos[0];
-  const heroTitle =
-    theme === "birthday"
-      ? "生日快乐"
-      : theme === "anniversary"
-        ? "又一个纪念日"
-        : place?.city || album.title;
-  const motto =
-    theme === "birthday"
-      ? "今天，这份礼物属于你。"
-      : theme === "anniversary"
-        ? "我们还有很多地方要一起去。"
-        : "我们的第一次旅行";
-  const heroAction = () => {
-    if (theme === "birthday") {
-      setPanel("gift");
-      return;
-    }
-    if (theme === "anniversary") {
-      setPanel("wishes");
-      return;
-    }
-    openAlbum();
-  };
-  const gallery = (
-    <div className="photo-wall">
-      {album.photos.map((p) => (
-        <button
-          key={p.id}
-          onClick={() => openAlbum(p.id)}
-          aria-label={"查看" + p.title}
-        >
-          <img
-            src={"/api/media/" + p.id + "?size=thumb"}
-            loading="lazy"
-            alt={p.title}
-          />
-          <span>{p.title}</span>
-        </button>
-      ))}
-      {!hasPhotos && (
-        <button onClick={() => openAlbum()}>添加第一张照片</button>
-      )}
-    </div>
-  );
+  useEffect(() => {
+    const history = () => {
+      const wheel = window.location.hash === "#wheel";
+      setTab(wheel ? "today" : currentTab());
+      setPanel(wheel ? "wheel" : "");
+      setOpened(undefined);
+    };
+    history();
+    window.addEventListener("hashchange", history);
+    window.addEventListener("our-page-trips-saved", refreshCatalog);
+    window.addEventListener("our-atlas-album-updated", refreshCatalog);
+    window.addEventListener("focus", refreshCatalog);
+    return () => {
+      window.removeEventListener("hashchange", history);
+      window.removeEventListener("our-page-trips-saved", refreshCatalog);
+      window.removeEventListener("our-atlas-album-updated", refreshCatalog);
+      window.removeEventListener("focus", refreshCatalog);
+      catalogRequest.current?.abort();
+    };
+  }, [refreshCatalog]);
+  function navigate(next: Tab) {
+    if (window.location.hash !== "#" + next) window.location.hash = next;
+    setTab(next);
+    setOpened(undefined);
+    setPanel("");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function openAlbum(target: OpenAlbum) {
+    opener.current = document.activeElement as HTMLElement;
+    setOpened(target);
+  }
+  function closeAlbum() {
+    setOpened(undefined);
+    opener.current?.focus();
+  }
+  const { albums } = catalog;
+  const cities = new Set(albums.flatMap((a) => a.places));
+  const photoCount = albums.reduce((n, a) => n + a.photos.length, 0);
+  function changePanel(next: string) {
+    if (!next && window.location.hash === "#wheel")
+      window.history.replaceState(window.history.state, "", "#today");
+    setPanel(next);
+  }
   const play = (
     <DatePlay
       panel={panel}
-      setPanel={setPanel}
-      onPlan={(text) => {
-        setWishName(text);
+      setPanel={changePanel}
+      onPlan={(name) => {
+        setWishName(name);
         navigate("trips");
       }}
     />
   );
-  const atlas = (
-    <section className="atlas-section" id="footprints">
-      <div className="section-label">
-        <span className="gold-rule" />
-        MEMORY ATLAS
-      </div>
-      <div className="section-title">
-        <h2>我们的足迹</h2>
-        <div className="view-switch" aria-label="足迹视图">
-          <button aria-pressed={view === "map"} onClick={() => setView("map")}>
-            <Map size={15} />
-            地图
-          </button>
-          <button
-            aria-pressed={view === "photos"}
-            onClick={() => setView("photos")}
-          >
-            <Images size={15} />
-            照片墙
-          </button>
-        </div>
-      </div>
-      {view === "map" ? (
-        <>
-          <AtlasMap
-            primary={place}
-            onWish={(id) => setPanel("wish:" + id)}
-            onAlbum={() => openAlbum()}
-          />
-          {hasPhotos && (
-            <button className="atlas-caption" onClick={() => openAlbum()}>
-              <img src="/api/media/cover?size=thumb" alt="" />
-              <span>
-                <strong>{album.title}</strong>
-                <small>第一次一起旅行 · {album.photos.length} 张照片</small>
-              </span>
-              <ArrowUpRight size={19} />
-            </button>
-          )}
-        </>
-      ) : (
-        gallery
-      )}
-    </section>
-  );
   return (
     <div className="site-shell">
-      <a href="#main-content" className="skip-link">
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+        className="skip-link"
+      >
         跳到正文
       </a>
       <header className="mast">
         <div className="mast-inner">
           <a
-            href="#today"
+            href="#atlas"
             className="wordmark"
             onClick={(e) => {
               e.preventDefault();
-              navigate("today");
+              navigate("atlas");
             }}
           >
             <Mark />
@@ -234,9 +168,9 @@ export default function Home({
             {tabs.map((t) => (
               <a
                 key={t.key}
-                className={tab === t.key ? "active" : ""}
-                aria-current={tab === t.key ? "page" : undefined}
                 href={"#" + t.key}
+                className={t.key === tab ? "active" : ""}
+                aria-current={t.key === tab ? "page" : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   setWishName("");
@@ -251,94 +185,89 @@ export default function Home({
           <Music />
         </div>
       </header>
-      <main id="main-content">
-        {tab === "today" && (
-          <header className="hero">
-            {active && (
-              <img
-                key={active.id}
-                className="hero-image"
-                fetchPriority="high"
-                src={"/api/media/" + active.id}
-                alt={active.title}
-              />
-            )}
-            <div className="hero-veil" />
-            <div className="hero-inner">
-              <div className="hero-copy">
-                <div className="hero-kicker">
-                  <span />{" "}
-                  {theme === "birthday"
-                    ? "BIRTHDAY LETTER"
-                    : theme === "anniversary"
-                      ? "OUR ANNIVERSARY"
-                      : "TRAVEL JOURNAL"}{" "}
-                  <i /> {theme ? "十二月手记" : "旅行手记"}
-                </div>
-                <h1>
-                  {heroTitle}
-                  {!theme && place?.latin && <em lang="en">{place.latin}</em>}
-                </h1>
-                <h2>{motto}</h2>
-                <p>
-                  {album.description || "打开地图，记录我们一起走过的地方。"}
-                </p>
-                <button className="hero-cta" onClick={heroAction}>
-                  <BookOpen size={17} />
-                  {theme === "birthday"
-                    ? "打开生日礼物"
-                    : theme === "anniversary"
-                      ? "写下我们的下一站"
-                      : "翻开旅行相册"}
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-              <div className="hero-bottom">
-                <span className="coords">
-                  <MapPin size={14} />
-                  {place?.region || "旅行相册"}{" "}
-                  {place && (
-                    <small>
-                      {Math.abs(place.lat).toFixed(2)}°{" "}
-                      {place.lat < 0 ? "S" : "N"} &nbsp;{" "}
-                      {Math.abs(place.lng).toFixed(2)}°{" "}
-                      {place.lng < 0 ? "W" : "E"}
-                    </small>
-                  )}
-                </span>
-                {slides.length > 1 && (
-                  <div className="slide-controls">
-                    <span className="slide-count">
-                      {String(slide + 1).padStart(2, "0")} <i>/</i>{" "}
-                      <small>{String(slides.length).padStart(2, "0")}</small>
-                    </span>
+      <main id="main-content" tabIndex={-1}>
+        {tab === "atlas" && (
+          <>
+            <header className="overview-hero">
+              <div className="overview-spread">
+                <div className="overview-intro">
+                  <h1>我们的足迹</h1>
+                  <p>点开一座城市，翻看我们在那里留下的照片。</p>
+                  <dl className="atlas-stats">
+                    <div>
+                      <dt>段旅行</dt>
+                      <dd>{albums.length}</dd>
+                    </div>
+                    <div>
+                      <dt>座城市</dt>
+                      <dd>{cities.size}</dd>
+                    </div>
+                    <div>
+                      <dt>张照片</dt>
+                      <dd>{photoCount}</dd>
+                    </div>
+                  </dl>
+                  <button
+                    className="journal-jump"
+                    onClick={() =>
+                      document
+                        .getElementById("travel-memories")
+                        ?.scrollIntoView({
+                          behavior: window.matchMedia(
+                            "(prefers-reduced-motion: reduce)",
+                          ).matches
+                            ? "instant"
+                            : "smooth",
+                        })
+                    }
+                  >
+                    <BookOpen size={16} /> 翻旅行手记 <ArrowDown size={15} />
+                  </button>
+                  {theme && (
                     <button
-                      aria-label="上一张封面"
+                      className="holiday-link"
                       onClick={() =>
-                        setSlide((slide + slides.length - 1) % slides.length)
+                        setPanel(theme === "birthday" ? "gift" : "wishes")
                       }
                     >
-                      <ChevronLeft size={17} />
+                      {theme === "birthday"
+                        ? "打开生日礼物"
+                        : "纪念日 · 写下下一站"}{" "}
+                      <ArrowRight size={14} />
                     </button>
-                    <button
-                      aria-label="下一张封面"
-                      onClick={() => setSlide((slide + 1) % slides.length)}
-                    >
-                      <ChevronRight size={17} />
-                    </button>
-                  </div>
-                )}
+                  )}
+                </div>
+                <AtlasMap
+                  primary={journal.place}
+                  onAlbum={() => openAlbum({})}
+                  onTripAlbum={(trip, group) => openAlbum({ trip, group })}
+                  onWish={(id) => setPanel("wish:" + id)}
+                />
               </div>
+            </header>
+            <div className="overview-page">
+              <MemoryShelf
+                albums={albums}
+                partial={catalog.partial}
+                onOpen={(a, photo) => openAlbum({ trip: a.tripAlbum, photo })}
+                onFirstAlbum={() => openAlbum({})}
+                region={journal.place?.region}
+              />
             </div>
-          </header>
+          </>
         )}
-        {tab === "today" && (
-          <div className="home-content">
-            <div className="home-left">
-              {atlas}
-              {play}
+        {(tab === "today" || tab === "atlas") && (
+          <section
+            className={
+              "daily-overview overview-page " +
+              (tab === "today" ? "daily-alone" : "")
+            }
+            aria-label="两个人的日常"
+          >
+            <div className="shelf-heading">
+              {tab === "today" ? <h1>两个人的日常</h1> : <h2>两个人的日常</h2>}
             </div>
-            <aside className="home-right">
+            <div className="daily-layout">
               <LifeCards
                 journal={journal}
                 onGift={() => setPanel("gift")}
@@ -346,14 +275,14 @@ export default function Home({
                 onWishes={() => setPanel("wishes")}
                 onLetters={() => navigate("letters")}
               />
-            </aside>
-          </div>
-        )}
-        {tab === "atlas" && (
-          <div className="atlas-full">
-            {atlas}
+            </div>
+            {tab === "today" && theme === "birthday" && (
+              <button className="special-note" onClick={() => setPanel("gift")}>
+                打开生日礼物 <ArrowRight size={15} />
+              </button>
+            )}
             {play}
-          </div>
+          </section>
         )}
         {tab === "trips" && (
           <div className="module-wrap">
@@ -371,24 +300,24 @@ export default function Home({
           <Mark />
           Our Atlas
         </span>
-        <button
-          onClick={() => {
-            setView("map");
-            navigate("atlas");
-          }}
-        >
+        <button onClick={() => navigate("atlas")}>
           我们的地图 <ArrowUpRight size={13} />
         </button>
       </footer>
       {panel === "gift" && (
         <Gift
-          album={album}
+          albums={albums}
           onClose={() => setPanel("")}
           onLetters={() => navigate("letters")}
         />
       )}
-      {showAlbum && (
-        <Album initialPhotoId={initialPhoto} onClose={closeAlbum} />
+      {opened && (
+        <Album
+          initialPhotoId={opened.photo}
+          initialGroup={opened.group}
+          tripAlbum={opened.trip}
+          onClose={closeAlbum}
+        />
       )}
     </div>
   );

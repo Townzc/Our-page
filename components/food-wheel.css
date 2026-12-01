@@ -1,0 +1,139 @@
+.paper-dialog:has(.dinner-filter) {
+  width: min(490px, calc(100vw - 26px));
+}
+.dinner-filter,
+.dinner-filter label,
+.dinner-options-head,
+.dinner-actions,
+.dinner-options li,
+.dinner-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dinner-filter,
+.dinner-options-head {
+  justify-content: space-between;
+}
+.dinner-filter {
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.dinner-filter label {
+  color: #6d6558;
+}
+.dinner-filter select {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: #fffef9;
+  border-radius: 5px;
+  padding: 5px 8px;
+  max-width: 145px;
+}
+.dinner-round {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+}
+.dinner-round .wheel-wrap {
+  width: 204px;
+  height: 204px;
+  margin: 6px auto;
+}
+.dinner-round .wheel-disc span {
+  width: 56px;
+  margin-left: -28px;
+  font: 550 11px/18px var(--sans, sans-serif);
+}
+.dinner-options-head h3 {
+  font-size: 13px;
+  font-weight: 550;
+  margin: 0;
+  color: #514f46;
+}
+.dinner-options ol,
+.dinner-catalog {
+  list-style: none;
+  margin: 5px 0;
+  padding: 0;
+}
+.dinner-options li {
+  font-size: 13px;
+  padding: 4px 3px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.dinner-options li.picked {
+  background: #eee1c5;
+  color: #473a2b;
+  font-weight: 650;
+}
+.dinner-options b {
+  border-radius: 4px;
+  color: #fff;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  text-align: center;
+  font:
+    12px/18px Georgia,
+    serif;
+}
+.dinner-actions {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.dinner-actions .dinner-result {
+  width: 100%;
+  text-align: center;
+  margin: 0 0 9px;
+  font: 500 19px var(--serif);
+}
+.dinner-actions .text-action {
+  flex-basis: 100%;
+  justify-content: center;
+}
+.dinner-catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 125px;
+  overflow: auto;
+  padding: 8px;
+  background: #f0ede3;
+}
+.dinner-catalog li {
+  font-size: 12px;
+  border: 1px solid #d5d2c7;
+  background: #fcfaf4;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.dinner-edit {
+  margin: 16px 0 7px;
+}
+@media (max-width: 540px) {
+  .dinner-round {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .dinner-round .wheel-wrap {
+    width: 190px;
+    height: 190px;
+  }
+  .dinner-options ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px 8px;
+  }
+  .dinner-actions .ink-button,
+  .dinner-actions .outline-button {
+    padding-inline: 13px;
+    min-height: 38px;
+  }
+}
