@@ -1,234 +1,149 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
-import { Music2, Pause, Play, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Music2, Pause, Play, Upload } from "lucide-react";
+import SoundtrackImport from "./SoundtrackImport";
 
-type Player = { playVideo(): void; pauseVideo(): void; destroy(): void };
-type PlayerApi = {
-  Player: new (frame: HTMLIFrameElement, options: {
-    events: {
-      onReady(event: { target: Player }): void;
-      onStateChange(event: { data: number; target: Player }): void;
-      onError(): void;
-      onAutoplayBlocked(): void;
-    };
-  }) => Player;
-};
-type PlayerWindow = Window & { YT?: PlayerApi; onYouTubeIframeAPIReady?: () => void };
-let apiRequest: Promise<PlayerApi> | undefined;
-
-function loadPlayerApi(): Promise<PlayerApi> {
-  const win = window as PlayerWindow;
-  if (win.YT?.Player) return Promise.resolve(win.YT);
-  if (apiRequest) return apiRequest;
-  apiRequest = new Promise<PlayerApi>((resolve, reject) => {
-    const script = document.createElement("script");
-    const previous = win.onYouTubeIframeAPIReady;
-    function ready() {
-      previous?.();
-      if (win.YT?.Player) {
-        cleanup();
-        resolve(win.YT);
-      }
-    }
-    function cleanup() {
-      window.clearTimeout(timer);
-      if (win.onYouTubeIframeAPIReady === ready) win.onYouTubeIframeAPIReady = previous;
-      script.onerror = null;
-    }
-    function fail() {
-      cleanup();
-      script.remove();
-      apiRequest = undefined;
-      reject(new Error("YouTube player unavailable"));
-    }
-    const timer = window.setTimeout(fail, 12000);
-    win.onYouTubeIframeAPIReady = ready;
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = fail;
-    document.head.append(script);
-  });
-  return apiRequest;
-}
-
-type Status = "loading" | "ready" | "playing" | "paused" | "blocked" | "failed";
+const audioUrl = "/api/soundtrack/audio";
 
 export default function DailyTrackPlayer({
-  interrupted, onRequestPlay, fallback,
-}: { interrupted: boolean; onRequestPlay: () => void; fallback: ReactNode }) {
-  const host = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  const player = useRef<Player | null>(null);
-  const opened = useRef(false);
-  const failed = useRef(false);
-  const stallTimer = useRef<number | undefined>(undefined);
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<Status>("loading");
-  const [attempt, setAttempt] = useState(0);
+  canImport, interrupted, onRequestPlay,
+}: { canImport: boolean; interrupted: boolean; onRequestPlay: () => void }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const wanted = useRef(false);
+  const playAttempt = useRef(0);
+  const offerImportIfMissing = useRef(false);
+  const [playing, setPlaying] = useState(false);
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const statusVersion = useRef(0);
 
-  const close = useCallback(() => {
-    opened.current = false;
-    window.clearTimeout(stallTimer.current);
-    player.current?.pauseVideo();
-    setOpen(false);
+  const checkFile = useCallback(async () => {
+    const version = ++statusVersion.current;
+    try {
+      const response = await fetch("/api/soundtrack", { cache: "no-store" });
+      if (!response.ok) return;
+      const status = await response.json();
+      if (version !== statusVersion.current || typeof status.available !== "boolean") return;
+      setAvailable(status.available);
+      if (status.available) setSetupOpen(false);
+      else if (offerImportIfMissing.current) {
+        offerImportIfMissing.current = false;
+        setSetupOpen(true);
+      }
+    } catch { /* Playback can be tried directly when the status request fails. */ }
   }, []);
 
-  const showFallback = useCallback(() => {
-    failed.current = true;
-    window.clearTimeout(stallTimer.current);
-    player.current?.pauseVideo();
-    setStatus("failed");
-  }, []);
-
-  const play = useCallback((ready: Player) => {
-    window.clearTimeout(stallTimer.current);
-    stallTimer.current = window.setTimeout(() => {
-      if (opened.current) showFallback();
-    }, 12000);
-    ready.playVideo();
-  }, [showFallback]);
-
   useEffect(() => {
-    const container = host.current;
-    if (!container) return;
-    let active = true;
-    let instance: Player | undefined;
-    failed.current = false;
-    const frame = document.createElement("iframe");
-    frame.title = "Helpless · Phillipa Soo · 汉密尔顿百老汇原卡司";
-    frame.width = "360";
-    frame.height = "203";
-    frame.allow = "autoplay *; encrypted-media *; fullscreen *; picture-in-picture *";
-    frame.allowFullscreen = true;
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    const url = new URL("https://www.youtube-nocookie.com/embed/6frd_dHxPRs");
-    url.search = new URLSearchParams({ enablejsapi: "1", playsinline: "1", origin: window.location.origin }).toString();
-    frame.src = url.href;
-    container.replaceChildren(frame);
-
-    const initTimeout = window.setTimeout(() => { if (active) showFallback(); }, 15000);
-    void loadPlayerApi().then(api => {
-      if (!active || failed.current) return;
-      instance = new api.Player(frame, {
-        events: {
-          onReady({ target }) {
-            if (!active || failed.current) return;
-            window.clearTimeout(initTimeout);
-            player.current = target;
-            setStatus("ready");
-            if (opened.current) play(target);
-          },
-          onStateChange({ data, target }) {
-            if (!active || failed.current) return;
-            if (data === 1) {
-              window.clearTimeout(stallTimer.current);
-              if (!opened.current || document.hidden) target.pauseVideo();
-              else setStatus("playing");
-            } else if (data === 0) {
-              close();
-              setStatus("ready");
-            } else if (data === 2) {
-              window.clearTimeout(stallTimer.current);
-              setStatus("paused");
-            }
-          },
-          onAutoplayBlocked() {
-            if (!active || failed.current || !opened.current) return;
-            window.clearTimeout(stallTimer.current);
-            setStatus("blocked");
-          },
-          onError() {
-            if (!active) return;
-            window.clearTimeout(initTimeout);
-            showFallback();
-          },
-        },
-      });
-    }).catch(() => { if (active) showFallback(); });
-
-    return () => {
-      active = false;
-      window.clearTimeout(initTimeout);
-      window.clearTimeout(stallTimer.current);
-      player.current = null;
-      instance?.destroy();
-      container.replaceChildren();
-    };
-  }, [attempt, close, play, showFallback]);
-
-  useEffect(() => { if (interrupted) close(); }, [interrupted, close]);
-  useEffect(() => {
-    function onVisibility() { if (document.hidden) close(); }
-    function onFocus(event: FocusEvent) {
-      if (opened.current && event.target instanceof Element && event.target.closest("dialog[open]")) close();
+    void checkFile();
+    function checkOnReturn() {
+      if (!document.hidden) void checkFile();
     }
-    document.addEventListener("visibilitychange", onVisibility);
-    document.addEventListener("focusin", onFocus);
+    document.addEventListener("visibilitychange", checkOnReturn);
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      document.removeEventListener("focusin", onFocus);
+      ++statusVersion.current;
+      document.removeEventListener("visibilitychange", checkOnReturn);
     };
-  }, [close]);
+  }, [checkFile]);
 
-  function togglePlayback() {
-    if (opened.current) {
-      close();
+  const start = useCallback(() => {
+    const media = audio.current;
+    if (!media) return;
+    const attempt = ++playAttempt.current;
+    wanted.current = true;
+    setNotice("");
+    if (media.error) media.load();
+    // Stay inside the tap handler so Safari can grant audible playback.
+    void media.play().catch(() => {
+      if (playAttempt.current !== attempt) return;
+      wanted.current = false;
+      setPlaying(false);
+      setNotice("暂时无法播放，轻点可重试。");
+      void checkFile();
+    });
+  }, [checkFile]);
+
+  useLayoutEffect(() => {
+    if (interrupted) {
+      ++playAttempt.current;
+      audio.current?.pause();
+    } else if (wanted.current) {
+      start();
+    }
+  }, [interrupted, start]);
+
+  const needsImport = available === false && canImport;
+  const label = needsImport ? "导入 Helpless" : available === false ? "配乐待导入" : playing ? "暂停 Helpless" : "播放 Helpless";
+
+  function toggle() {
+    if (needsImport) {
+      setSetupOpen(!setupOpen);
       return;
     }
-    onRequestPlay();
-    opened.current = true;
-    // WebKit needs the visible, already-prepared player and the call within this same tap.
-    flushSync(() => setOpen(true));
-    if (!failed.current && player.current) play(player.current);
-  }
-
-  function closeFromPanel() {
-    close();
-    toggle.current?.focus({ preventScroll: true });
+    if (interrupted) return;
+    if (wanted.current) {
+      wanted.current = false;
+      offerImportIfMissing.current = false;
+      ++playAttempt.current;
+      audio.current?.pause();
+      setPlaying(false);
+    } else {
+      offerImportIfMissing.current = canImport && available === null;
+      onRequestPlay();
+      start();
+    }
   }
 
   return (
     <>
-      <button ref={toggle} type="button" className="music-toggle" onClick={togglePlayback}
-        aria-expanded={open && !interrupted} aria-controls="daily-soundtrack" disabled={interrupted}
-        aria-label={open ? "关闭 Helpless 播放器" : "播放日常配乐 Helpless"}>
-        {status === "playing" && open ? <Pause size={15} aria-hidden="true" /> : <Music2 size={15} aria-hidden="true" />}
-        <span lang="en">Helpless</span>
+      <button type="button" className="music-toggle" onClick={toggle}
+        aria-label={label} title={label} disabled={interrupted}
+        aria-pressed={needsImport ? undefined : playing}
+        aria-expanded={needsImport ? setupOpen : undefined}>
+        <Music2 size={16} aria-hidden="true" />
+        <span>{needsImport ? "导入 Helpless" : available === false ? "配乐待导入" : "Helpless"}</span>
+        {needsImport ? <Upload size={13} /> : playing ? <Pause size={13} /> : <Play size={13} />}
       </button>
-      <section id="daily-soundtrack" className="daily-soundtrack daily-track-panel" aria-label="日常配乐"
-        hidden={!open || interrupted} onKeyDown={event => {
-          if (event.key === "Escape") closeFromPanel();
-        }}>
-        <div className="daily-track-heading">
-          <span lang="en">Helpless</span>
-          <button type="button" className="daily-track-close" aria-label="停止并关闭配乐" onClick={closeFromPanel}>
-            <X size={17} aria-hidden="true" />
-          </button>
+      <audio ref={audio} hidden preload="none" loop src={audioUrl}
+        onPlaying={() => {
+          if (interrupted || !wanted.current) { audio.current?.pause(); return; }
+          ++statusVersion.current;
+          offerImportIfMissing.current = false;
+          setAvailable(true);
+          setPlaying(true);
+          setNotice("");
+        }}
+        onPause={() => {
+          if (audio.current?.paused) {
+            setPlaying(false);
+            if (!interrupted) wanted.current = false;
+          }
+        }}
+        onError={() => {
+          if (wanted.current) {
+            wanted.current = false;
+            setPlaying(false);
+            setNotice("暂时无法播放，轻点可重试。");
+            void checkFile();
+          }
+        }}
+      />
+      {needsImport && setupOpen && (
+        <div className="soundtrack-setup">
+          <SoundtrackImport onImported={() => {
+            ++statusVersion.current;
+            setSetupOpen(false);
+            setAvailable(true);
+            setNotice("");
+          }} />
         </div>
-        <div className="daily-track-frame" ref={host} hidden={status === "failed"} />
-        {open && !interrupted && (
-          <>
-            {status === "loading" && <p className="daily-track-status" role="status">正在连接播放器…</p>}
-            {status === "blocked" && (
-              <div className="daily-track-status">
-                <p role="status">浏览器需要你轻点视频里的播放键。</p>
-                <button className="daily-track-retry" type="button" onClick={showFallback}>切换播放器</button>
-              </div>
-            )}
-            {status === "failed" && (
-              <div className="daily-track-fallback">
-                {fallback}
-                <button className="daily-track-retry" type="button" onClick={() => {
-                  setStatus("loading");
-                  setAttempt(current => current + 1);
-                }}><Play size={13} aria-hidden="true" /> 重试整曲播放</button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      )}
+      {notice && !needsImport && (
+        <p className="soundtrack-notice" role="status">
+          {available === false ? "《Helpless》的音频还在等导入。" : notice}
+        </p>
+      )}
     </>
   );
 }

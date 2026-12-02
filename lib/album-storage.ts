@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { HttpError } from "./private-api";
+import { storageRequest } from "./supabase-storage";
 
 export type Photo = {
   id: string;
@@ -35,22 +36,6 @@ const root = () =>
   process.env.OUR_ATLAS_ALBUM_DIR ||
   path.join(homedir(), ".local/share/our-atlas/album");
 const remote = () => Boolean(process.env.SUPABASE_URL || process.env.VERCEL);
-
-async function storageRequest(endpoint: string, init: RequestInit = {}) {
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!process.env.SUPABASE_URL || !key)
-    throw new HttpError(503, "私有相册存储尚未配置。");
-  const headers = new Headers(init.headers);
-  headers.set("apikey", key);
-  // Legacy service role keys are JWTs. New sb_secret keys use the apikey header.
-  if (!key.startsWith("sb_secret_"))
-    headers.set("Authorization", "Bearer " + key);
-  return fetch(new URL("/storage/v1/" + endpoint, process.env.SUPABASE_URL), {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
-}
 
 async function checkBucket() {
   if (!remote()) return;

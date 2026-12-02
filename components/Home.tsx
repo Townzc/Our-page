@@ -259,7 +259,7 @@ export default function Home({
               </a>
             ))}
           </nav>
-          <Music />
+          <Music canImport={member === "a"} />
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>

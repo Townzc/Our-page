@@ -1,0 +1,27 @@
+.soundtrack-import {
+  font-size: .88rem;
+  line-height: 1.65;
+}
+.soundtrack-import p { margin: 0 0 .7rem; }
+.soundtrack-import-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .4rem .75rem;
+  border: 1px solid currentColor;
+  border-radius: .6rem;
+  cursor: pointer;
+}
+.soundtrack-import-file[aria-busy="true"] { opacity: .6; cursor: progress; }
+.soundtrack-import-file:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.soundtrack-import-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.soundtrack-import small { margin-inline-start: .55rem; white-space: nowrap; }
+.soundtrack-import-status, .soundtrack-import .soundtrack-import-error { display: block; margin: .45rem 0 0; }
+.soundtrack-import-status:empty { margin: 0; }

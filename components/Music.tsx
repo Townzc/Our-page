@@ -1,21 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
 import DailyTrackPlayer from "./DailyTrackPlayer";
 import { playBirthdaySong } from "../lib/birthday-song";
 
 type BirthdayCue = "prepare" | "celebrate" | "release" | "finish";
 const birthdayCueEvent = "atlas-birthday-music";
 const muteKey = "atlas-music-muted";
-const alternateTrack = "lin-manuel-miranda";
-const alternateSong = "helpless-3628523";
 
 export function cueBirthdayMusic(cue: BirthdayCue) {
   window.dispatchEvent(new CustomEvent(birthdayCueEvent, { detail: cue }));
 }
 
-export default function Music() {
+export default function Music({ canImport }: { canImport: boolean }) {
   const [voiceActive, setVoiceActive] = useState(false);
   const [birthdayActive, setBirthdayActive] = useState(false);
   const interrupted = voiceActive || birthdayActive;
@@ -85,20 +82,7 @@ export default function Music() {
       onRequestPlay={() => {
         try { sessionStorage.removeItem(muteKey); } catch { /* Storage is optional. */ }
       }}
-      fallback={(
-        <>
-          <p className="daily-track-status" role="status">轻点下方播放键，用 Audiomack 收听整首。</p>
-          <iframe
-            title="Audiomack · Helpless · 汉密尔顿百老汇原卡司"
-            src={`https://audiomack.com/embed/song/${alternateTrack}/${alternateSong}`}
-            height="252"
-            allow="autoplay; encrypted-media"
-          />
-          <a href={`https://audiomack.com/${alternateTrack}/song/${alternateSong}`} target="_blank" rel="noreferrer">
-            在 Audiomack 中打开 <ExternalLink size={12} aria-hidden="true" />
-          </a>
-        </>
-      )}
+      canImport={canImport}
     />
   );
 }
