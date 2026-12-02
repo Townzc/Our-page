@@ -19,8 +19,8 @@ export default function CakeArt({
       onClick={onExtinguish}
     >
       <img
-        className="cake-portrait-photo"
-        src="/birthday/strawberry-cake.webp"
+        className="cake-portrait-illustration"
+        src="/birthday/strawberry-cake-illustrated.webp"
         alt=""
         width={1200}
         height={900}

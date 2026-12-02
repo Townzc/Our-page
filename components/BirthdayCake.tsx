@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Mic, Sparkles } from "lucide-react";
 import CakeArt from "./CakeArt";
+import { cueBirthdayMusic } from "./Music";
 import BirthdayFireworks from "./BirthdayFireworks";
 import "./birthday-cake.css";
 
@@ -32,7 +33,10 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
   function stopListening() {
     const current = mic.current;
     mic.current = null;
-    if (current) releaseMicrophone(current);
+    if (current) {
+      releaseMicrophone(current);
+      cueBirthdayMusic("release");
+    }
   }
 
   useEffect(() => {
@@ -53,14 +57,19 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
     if (!lit && !fireworks) continueButton.current?.focus({ preventScroll: true });
   }, [lit, fireworks]);
 
+  function startFireworks() {
+    cueBirthdayMusic("celebrate");
+    setFireworks(true);
+  }
+
   function extinguish() {
     if (candleIsOut.current) return;
     candleIsOut.current = true;
+    startFireworks();
     stopListening();
     setListening(false);
     setHint("");
     setLit(false);
-    setFireworks(true);
   }
 
   async function listenForBlow() {
@@ -76,6 +85,7 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
       setListening(true);
       setHint("允许麦克风后，对着手机轻轻吹气。");
       void pending.context.resume().catch(() => {});
+      cueBirthdayMusic("prepare");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
@@ -150,7 +160,7 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
             <Sparkles size={14} aria-hidden="true" /> 点一下熄灭
           </button>
         ) : (
-          <button type="button" className="birthday-cake-tap" disabled={fireworks} onClick={() => setFireworks(true)}>
+          <button type="button" className="birthday-cake-tap" disabled={fireworks} onClick={startFireworks}>
             <Sparkles size={14} aria-hidden="true" /> 再放一次烟花
           </button>
         )}
