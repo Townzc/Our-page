@@ -7,10 +7,12 @@ import type { AtlasEntry } from "@/lib/atlas-catalog";
 import { photoUrl } from "@/lib/photo-url";
 export default function Gift({
   albums,
+  cakeOnly,
   onClose,
   onLetters,
 }: {
   albums: AtlasEntry[];
+  cakeOnly: boolean;
   onClose: () => void;
   onLetters: () => void;
 }) {
@@ -33,9 +35,9 @@ export default function Gift({
     .slice(0, 3);
   const frame = frames[step];
   return (
-    <Dialog title="给你的生日礼物" onClose={onClose}>
-      {step === -1 ? (
-        <BirthdayCake onContinue={() => setStep(0)} />
+    <Dialog title={cakeOnly ? "生日蛋糕" : "给你的生日礼物"} onClose={onClose}>
+      {step === -1 || cakeOnly ? (
+        <BirthdayCake cakeOnly={cakeOnly} onContinue={cakeOnly ? onClose : () => setStep(0)} />
       ) : frame ? (
         <article className="gift-slide">
           <img

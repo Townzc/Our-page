@@ -234,6 +234,18 @@
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
+.date-settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .daily-alone {
   min-height: 75vh;
   padding-top: 25px;

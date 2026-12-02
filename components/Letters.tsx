@@ -1,7 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Feather,
   ImagePlus,
   LockKeyhole,
@@ -10,7 +9,8 @@ import {
   PenLine,
   X,
 } from "lucide-react";
-import { VoiceComposer, VoicePlayer } from "./LetterVoice";
+import { VoiceComposer } from "./LetterVoice";
+import LetterReader, { type ReaderLetter } from "./LetterReader";
 import "./letters.css";
 
 type Head = {
@@ -23,7 +23,7 @@ type Head = {
   released: boolean;
   revision: number;
 };
-type Content = { body: string; image: string | null; voice: string | null };
+type Content = Omit<ReaderLetter, "title">;
 type Draft = Content & {
   id: string;
   title: string;
@@ -58,7 +58,8 @@ export default function Letters() {
   const [entries, setEntries] = useState<Head[]>([]);
   const [tab, setTab] = useState<"in" | "out">("in");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [opened, setOpened] = useState<(Head & Content) | null>(null);
+  const [opened, setOpened] = useState<ReaderLetter | null>(null);
+  const contentRequest = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +80,7 @@ export default function Letters() {
     const timer = window.setInterval(update, 15000);
     window.addEventListener("focus", update);
     return () => {
+      contentRequest.current?.abort();
       window.clearInterval(timer);
       window.removeEventListener("focus", update);
     };
@@ -101,12 +103,28 @@ export default function Letters() {
     setNotice("");
     setError("");
   }
-  async function open(entry: Head) {
+  function closeReader() {
+    contentRequest.current?.abort();
+    contentRequest.current = null;
+    setBusy(false);
+    setOpened(null);
+  }
+  async function open(entry: Head, preview = false) {
+    if (!entry.canOpen) return;
+    contentRequest.current?.abort();
+    const controller = new AbortController();
+    contentRequest.current = controller;
+    const editing = entry.mine && !entry.sealed && !preview;
+    if (!editing)
+      setOpened({ title: entry.title, body: "", voice: null, image: null });
     setError("");
     setBusy(true);
     try {
-      const content = await request<Content>("/api/letters/" + entry.id);
-      if (entry.mine && !entry.sealed) {
+      const content = await request<Content>("/api/letters/" + entry.id, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (editing) {
         setDraft({
           ...content,
           id: entry.id,
@@ -114,11 +132,16 @@ export default function Letters() {
           time: localInput(new Date(entry.opensAt)),
           revision: entry.revision,
         });
-      } else setOpened({ ...entry, ...content });
+      } else setOpened({ title: entry.title, ...content });
     } catch (e) {
+      if (controller.signal.aborted) return;
+      setOpened(null);
       setError(reason(e));
     } finally {
-      setBusy(false);
+      if (contentRequest.current === controller) {
+        contentRequest.current = null;
+        setBusy(false);
+      }
     }
   }
   async function save(sealed: boolean) {
@@ -221,6 +244,22 @@ export default function Letters() {
           <div className="letter-form-top">
             <Feather size={23} />
             <span>给亲爱的你</span>
+            <button
+              type="button"
+              className="letter-ghost letter-editor-preview"
+              disabled={
+                busy || (!draft.body.trim() && !draft.image && !draft.voice)
+              }
+              onClick={(event) => {
+                event.currentTarget
+                  .closest(".letter-composer")
+                  ?.querySelector("audio")
+                  ?.pause();
+                setOpened(draft);
+              }}
+            >
+              <MailOpen size={15} /> 预览拆信
+            </button>
           </div>
           <label>
             信封题字
@@ -238,7 +277,9 @@ export default function Letters() {
               rows={7}
               value={draft.body}
               placeholder="见字如面，"
-              onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+              onChange={(e) =>
+                setDraft({ ...draft, body: e.target.value, cues: undefined })
+              }
             />
           </label>
           {draft.image ? (
@@ -269,7 +310,9 @@ export default function Letters() {
             onBusy={setBusy}
             onError={setError}
             onVoice={(voice) =>
-              setDraft((current) => (current ? { ...current, voice } : null))
+              setDraft((current) =>
+                current ? { ...current, voice, cues: undefined } : null,
+              )
             }
           />
           <label>
@@ -312,43 +355,6 @@ export default function Letters() {
             </button>
           </div>
         </div>
-      ) : opened ? (
-        <article className="letter-reading">
-          <button
-            className="letter-quiet"
-            onClick={() => {
-              setOpened(null);
-              setError("");
-            }}
-          >
-            <ArrowLeft size={15} /> 回到信箱
-          </button>
-          <div className="letter-form-top">
-            <MailOpen size={22} />
-            <span>{opened.mine ? "我寄出的信" : "写给我的信"}</span>
-          </div>
-          <h3>{opened.title}</h3>
-          <small>
-            {dateLabel(opened.opensAt)} · {zone}
-          </small>
-          {opened.voice && (
-            <div className="letter-voice">
-              <VoicePlayer voice={opened.voice} />
-            </div>
-          )}
-          <p>
-            {opened.body
-              .split(/(\*\*[^*\n]+\*\*)/g)
-              .map((part, index) =>
-                index % 2 ? (
-                  <strong key={index}>{part.slice(2, -2)}</strong>
-                ) : (
-                  part
-                ),
-              )}
-          </p>
-          {opened.image && <img src={opened.image} alt="随信附上的照片" />}
-        </article>
       ) : (
         <>
           <div className="letter-tabs" aria-label="信件分类">
@@ -393,17 +399,29 @@ export default function Letters() {
                   </small>
                   <h3>{entry.title}</h3>
                   <p>{dateLabel(entry.opensAt)} 开启</p>
-                  <button
-                    className="letter-ghost"
-                    disabled={!entry.canOpen || busy}
-                    onClick={() => void open(entry)}
-                  >
-                    {!entry.canOpen
-                      ? "等待开启"
-                      : !entry.sealed
-                        ? "接着写"
-                        : "阅读信件"}
-                  </button>
+                  <div className="letter-envelope-actions">
+                    <button
+                      className="letter-ghost"
+                      disabled={!entry.canOpen || busy}
+                      onClick={() => void open(entry)}
+                    >
+                      {!entry.canOpen
+                        ? "等待开启"
+                        : !entry.sealed
+                          ? "接着写"
+                          : "开启信封"}
+                    </button>
+                    {entry.mine && !entry.sealed && (
+                      <button
+                        type="button"
+                        className="letter-ghost"
+                        disabled={busy}
+                        onClick={() => void open(entry, true)}
+                      >
+                        <MailOpen size={15} /> 预览拆信
+                      </button>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
@@ -419,6 +437,9 @@ export default function Letters() {
             </div>
           )}
         </>
+      )}
+      {opened && (
+        <LetterReader letter={opened} pending={busy} onClose={closeReader} />
       )}
     </section>
   );

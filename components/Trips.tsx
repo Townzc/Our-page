@@ -613,6 +613,11 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                 </button>
               </div>
               <div className="trip-archive-row">
+                {trip.footprint && (
+                  <a href={"#trips/trip/" + encodeURIComponent(trip.id)}>
+                    打开旅行相册 ↗
+                  </a>
+                )}
                 <button disabled={unavailable} onClick={startArchive}>
                   {trip.footprint ? "编辑地图足迹" : "将旅行收进足迹地图"} ↗
                 </button>

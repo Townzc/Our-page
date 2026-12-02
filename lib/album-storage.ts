@@ -104,6 +104,7 @@ async function putAsset(name: string, bytes: Uint8Array, contentType: string) {
 }
 
 export function tripAlbumPrefix(trip: string) {
+  if (trip === "primary") return "";
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(trip))
     throw new HttpError(400, "旅行编号无效。");
   return "trips/" + trip + "/";

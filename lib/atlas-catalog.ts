@@ -43,8 +43,7 @@ async function readPrimary(journal: Journal): Promise<AtlasEntry | undefined> {
   };
 }
 
-async function readTrip(trip: Trip): Promise<AtlasEntry> {
-  const { cover, photos } = await readAlbum(tripAlbumPrefix(trip.id));
+function tripInfo(trip: Trip) {
   const places = [trip.footprint!, ...(trip.extraFootprints ?? [])]
     .map((point) => point.city.trim())
     .filter(Boolean);
@@ -61,10 +60,13 @@ async function readTrip(trip: Trip): Promise<AtlasEntry> {
   return {
     ...tripAlbum,
     places: [...new Set(places)],
-    cover,
-    photos,
     tripAlbum,
   };
+}
+
+async function readTrip(trip: Trip): Promise<AtlasEntry> {
+  const { cover, photos } = await readAlbum(tripAlbumPrefix(trip.id));
+  return { ...tripInfo(trip), cover, photos };
 }
 
 async function archivedAlbums() {
@@ -72,21 +74,17 @@ async function archivedAlbums() {
   const trips: Trip[] = Array.isArray(value) ? value : [];
   const unique = new Map<string, Trip>();
   for (const trip of trips) {
-    if (
-      trip?.footprint?.city &&
-      typeof trip.id === "string" &&
-      trip.id !== "primary"
-    ) {
+    if (trip?.footprint?.city && typeof trip.id === "string") {
       unique.set(trip.id, trip);
     }
   }
+  const primary = unique.get("primary");
+  unique.delete("primary");
   const entries = await Promise.allSettled([...unique.values()].map(readTrip));
   const albums = entries.flatMap((result) =>
     result.status === "fulfilled" ? [result.value] : [],
   );
-  return albums.length === entries.length
-    ? { albums }
-    : { albums, partial: true };
+  return { albums, primary, partial: albums.length !== entries.length };
 }
 
 function calendarDate(value: unknown): value is string {
@@ -172,8 +170,13 @@ export async function readAtlasCatalog(
     archivedAlbums(),
     cityDates(),
   ]);
-  const albums =
-    primary.status === "fulfilled" && primary.value ? [primary.value] : [];
+  const primaryTrip = trips.status === "fulfilled" && trips.value.primary;
+  const albums: AtlasEntry[] = [];
+  if (primary.status === "fulfilled" && primary.value) {
+    albums.push(
+      primaryTrip ? { ...primary.value, ...tripInfo(primaryTrip) } : primary.value,
+    );
+  }
   if (trips.status === "fulfilled") albums.push(...trips.value.albums);
   const dates = city.status === "fulfilled" ? city.value.dates : [];
   const partial =

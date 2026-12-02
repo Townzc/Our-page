@@ -16,6 +16,7 @@ create table if not exists public.our_letters (
   revision integer not null
 );
 alter table public.our_letters add column if not exists voice text;
+alter table public.our_letters add column if not exists cues jsonb;
 alter table public.our_shared_state enable row level security;
 alter table public.our_letters enable row level security;
 revoke all on public.our_shared_state, public.our_letters from public, anon, authenticated;
@@ -48,7 +49,7 @@ $$;
 
 create or replace function public.our_open_letter(p_member text,p_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$
-  select jsonb_build_object('body',body,'image',image,'voice',voice) from public.our_letters
+  select jsonb_build_object('body',body,'image',image,'voice',voice,'cues',cues) from public.our_letters
   where p_member in ('a','b') and id=p_id and (author=p_member or (sealed and opens_at<=now()));
 $$;
 
@@ -61,7 +62,9 @@ begin
     insert into public.our_letters(id,author,title,body,image,voice,sealed,opens_at,revision)
     values(p_id,p_member,p_title,p_body,p_image,p_voice,p_sealed,p_opens_at,1) on conflict do nothing;
   else
-    update public.our_letters set title=p_title,body=p_body,image=p_image,voice=p_voice,sealed=p_sealed,opens_at=p_opens_at,revision=revision+1
+    update public.our_letters set title=p_title,body=p_body,image=p_image,voice=p_voice,
+      cues=case when body=p_body and voice is not distinct from p_voice then cues end,
+      sealed=p_sealed,opens_at=p_opens_at,revision=revision+1
     where id=p_id and author=p_member and revision=p_revision and not sealed;
   end if;
   return found;

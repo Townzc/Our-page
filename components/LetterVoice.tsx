@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { AudioLines, Mic, Square, X } from "lucide-react";
 import { audioMime, voiceByteLimit } from "../lib/voice";
 
-function duck(active: boolean) {
+export function setVoicePlaying(active: boolean) {
   window.dispatchEvent(new CustomEvent("atlas-voice", { detail: active }));
 }
 
@@ -12,14 +12,14 @@ export function VoicePlayer({ voice }: { voice: string }) {
   function playback(active: boolean) {
     if (playing.current !== active) {
       playing.current = active;
-      duck(active);
+      setVoicePlaying(active);
     }
   }
   useEffect(
     () => () => {
       if (playing.current) {
         playing.current = false;
-        duck(false);
+        setVoicePlaying(false);
       }
     },
     [voice],
@@ -64,7 +64,7 @@ export function VoiceComposer({
       if (active) {
         if (active.state !== "inactive") active.stop();
         active.stream.getTracks().forEach((track) => track.stop());
-        duck(false);
+        setVoicePlaying(false);
       }
     };
   }, []);
@@ -139,7 +139,7 @@ export function VoiceComposer({
         window.clearInterval(interval.current);
         stream?.getTracks().forEach((track) => track.stop());
         recorder.current = null;
-        duck(false);
+        setVoicePlaying(false);
         if (!alive.current) return;
         setSeconds(null);
         try {
@@ -153,7 +153,7 @@ export function VoiceComposer({
       };
       active.start(500);
       setSeconds(0);
-      duck(true);
+      setVoicePlaying(true);
       const started = Date.now();
       interval.current = window.setInterval(() => {
         const elapsed = Math.floor((Date.now() - started) / 1000);

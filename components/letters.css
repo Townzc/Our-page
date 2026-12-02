@@ -32,7 +32,7 @@
 .letter-heading h2,
 .gate-inner h1 {
   font:
-    500 clamp(27px, 4vw, 42px)/1.25 Georgia,
+    500 clamp(27px, 4vw, 42px) / 1.25 Georgia,
     "Songti SC",
     "STSong",
     serif;
@@ -114,7 +114,6 @@
 }
 .letter-empty,
 .letter-composer,
-.letter-reading,
 .letter-envelope,
 .gate-inner {
   background: var(--letter-panel);
@@ -135,7 +134,6 @@
   color: var(--letter-gold);
 }
 .letter-empty h3,
-.letter-reading h3,
 .letter-envelope h3 {
   font:
     500 21px/1.5 Georgia,
@@ -145,8 +143,7 @@
   margin: 12px 0 4px;
   overflow-wrap: anywhere;
 }
-.letter-composer,
-.letter-reading {
+.letter-composer {
   max-width: 720px;
   margin: 0 auto;
   padding: clamp(18px, 4vw, 36px);
@@ -169,8 +166,7 @@
   margin: 14px 0;
 }
 .letter-composer label > small,
-.letter-upload small,
-.letter-reading > small {
+.letter-upload small {
   color: var(--letter-muted);
   font-size: 11px;
   margin-left: 5px;
@@ -285,21 +281,6 @@
 .letter-envelope .letter-ghost {
   margin-top: 18px;
 }
-.letter-reading .letter-form-top {
-  margin-top: 23px;
-}
-.letter-reading > p {
-  white-space: pre-wrap;
-  font-size: 16px;
-  line-height: 1.9;
-  overflow-wrap: anywhere;
-  margin: 25px 0;
-}
-.letter-reading img {
-  max-width: 100%;
-  max-height: 480px;
-  border-radius: 8px;
-}
 .atlas-gate {
   min-height: 100svh;
   background: radial-gradient(ellipse at 55% 30%, #273345, #101925 70%);
@@ -356,4 +337,13 @@
 }
 .letter-composer .letter-voice label.letter-upload {
   margin: 0;
+}
+.letter-editor-preview {
+  margin-left: auto;
+}
+.letter-envelope-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }

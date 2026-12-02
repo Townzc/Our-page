@@ -52,6 +52,8 @@ function disk() {
     const columns = opened.prepare("PRAGMA table_info(letters)").all();
     if (!columns.some((column) => column.name === "voice"))
       opened.exec("ALTER TABLE letters ADD COLUMN voice TEXT");
+    if (!columns.some((column) => column.name === "cues"))
+      opened.exec("ALTER TABLE letters ADD COLUMN cues TEXT");
     opened.exec("COMMIT");
   } catch (error) {
     opened.exec("ROLLBACK");
@@ -156,16 +158,19 @@ export async function listLetters(member: Member) {
 
 export async function openLetter(member: Member, id: string) {
   type Content = { body: string; image: string | null; voice: string | null };
-  const row = (await localPreview())
-    ? (disk()
-        .prepare(
-          `
-    SELECT body, image, voice FROM letters WHERE id = ? AND
-      (author = ? OR (sealed = 1 AND opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now')))
-  `,
-        )
-        .get(id, member) as Content | undefined)
-    : await rpc<Content | null>("open_letter", { p_member: member, p_id: id });
+  if (await localPreview()) {
+    const row = disk()
+      .prepare(`
+        SELECT body, image, voice, cues FROM letters WHERE id = ? AND
+          (author = ? OR (sealed = 1 AND opens_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now')))
+      `)
+      .get(id, member) as (Content & { cues: string | null }) | undefined;
+    if (!row) throw new HttpError(404, "这封信还不能打开。");
+    return { ...row, cues: row.cues ? JSON.parse(row.cues) : undefined };
+  }
+  const row = await rpc<Content & { cues: { at: number; offset: number }[] | null } | null>(
+    "open_letter", { p_member: member, p_id: id },
+  );
   if (!row) throw new HttpError(404, "这封信还不能打开。");
   return row;
 }
@@ -192,10 +197,11 @@ export async function saveLetter(member: Member, letter: LetterInput) {
             .run(letter.id, member, ...fields)
         : db
             .prepare(
-              `UPDATE letters SET title=?,body=?,image=?,voice=?,sealed=?,opens_at=?,revision=revision+1
+              `UPDATE letters SET title=?,body=?,image=?,voice=?,sealed=?,opens_at=?,
+              cues=CASE WHEN body=? AND voice IS ? THEN cues END, revision=revision+1
           WHERE id=? AND author=? AND revision=? AND sealed=0`,
             )
-            .run(...fields, letter.id, member, letter.revision);
+            .run(...fields, letter.body, letter.voice, letter.id, member, letter.revision);
     ok = result.changes === 1;
   } else {
     ok = await rpc<boolean>("save_letter", {

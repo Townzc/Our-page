@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Cake,
   Globe2,
   Heart,
   Mail,
@@ -13,6 +14,7 @@ import {
 import dynamic from "next/dynamic";
 import type { AtlasCatalog, AtlasEntry } from "@/lib/atlas-catalog";
 import type { Journal } from "@/lib/journal";
+import type { Member } from "@/lib/local";
 import AtlasMap from "./AtlasMap";
 import DatePlay from "./DatePlay";
 import { CityDateShelf, CityDateDialog } from "./CityDates";
@@ -50,7 +52,8 @@ function readLocation() {
       section = { kind, id: decodeURIComponent(rawId) };
     } catch {}
   }
-  return { tab, section, wheel: name === "wheel" };
+  const panel = name === "wheel" ? "wheel" : name === "today" && kind === "cake" ? "gift" : "";
+  return { tab, section, panel };
 }
 
 function Mark() {
@@ -76,15 +79,18 @@ function Mark() {
 export default function Home({
   initialCatalog,
   journal,
+  member,
 }: {
   initialCatalog: AtlasCatalog;
   journal: Journal;
+  member: Member;
 }) {
   const [tab, setTab] = useState<Tab>("atlas");
   const [catalog, setCatalog] = useState(initialCatalog);
   const [opened, setOpened] = useState<OpenAlbum>();
   const [section, setSection] = useState<Section>();
   const lastSection = useRef("");
+  const cakeFromDaily = useRef(false);
   const [panel, setPanel] = useState("");
   const [theme, setTheme] = useState("");
   const [wishName, setWishName] = useState("");
@@ -105,11 +111,12 @@ export default function Home({
   }, []);
   useEffect(() => {
     const history = () => {
-      const { tab, section, wheel } = readLocation();
+      const { tab, section, panel } = readLocation();
       setTab(tab);
       setSection(section);
       if (!section) lastSection.current = "";
-      setPanel(wheel ? "wheel" : "");
+      if (panel !== "gift") cakeFromDaily.current = false;
+      setPanel(panel);
       setOpened(undefined);
     };
     history();
@@ -153,6 +160,16 @@ export default function Home({
   function closeAlbum() {
     setOpened(undefined);
     opener.current?.focus();
+  }
+  function closeGift() {
+    if (window.location.hash === "#today/cake") {
+      if (cakeFromDaily.current) {
+        window.history.back();
+        return;
+      }
+      window.history.replaceState(window.history.state, "", "#today");
+    }
+    setPanel("");
   }
   const { albums, dates } = catalog;
   const dateCities = Array.from(
@@ -316,6 +333,17 @@ export default function Home({
             <div className="shelf-heading">
               {tab === "today" ? <h1>两个人的日常</h1> : <h2>两个人的日常</h2>}
             </div>
+            {tab === "today" && (
+              <a
+                className="daily-cake-entry"
+                href="#today/cake"
+                onClick={() => { cakeFromDaily.current = true; }}
+              >
+                <Cake size={29} strokeWidth={1.35} aria-hidden="true" />
+                <span><strong>生日蛋糕</strong><small>吹灭蜡烛，看一场全屏烟花</small></span>
+                <ArrowRight size={19} aria-hidden="true" />
+              </a>
+            )}
             <CityDateShelf
               dates={dates}
               onCity={(city) => openSection("dates", city)}
@@ -329,11 +357,6 @@ export default function Home({
                 onLetters={() => navigate("letters")}
               />
             </div>
-            {tab === "today" && theme === "birthday" && (
-              <button className="special-note" onClick={() => setPanel("gift")}>
-                打开生日礼物 <ArrowRight size={15} />
-              </button>
-            )}
             {play}
           </section>
         )}
@@ -360,7 +383,8 @@ export default function Home({
       {panel === "gift" && (
         <Gift
           albums={memories}
-          onClose={() => setPanel("")}
+          cakeOnly={member !== "a" && theme !== "birthday"}
+          onClose={closeGift}
           onLetters={() => navigate("letters")}
         />
       )}

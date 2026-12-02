@@ -1,0 +1,370 @@
+@font-face {
+  font-family: "Letter WenKai";
+  src: url("/fonts/wenkai-gb2312.woff2") format("woff2");
+  font-display: swap;
+}
+
+.mail-reader {
+  --letter-hand:
+    "Letter WenKai", "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+  --paper: #fbf7ef;
+  --written-ink: #251f1d;
+  --waiting-ink: #a49a8c;
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--written-ink);
+  color-scheme: light;
+}
+.mail-reader::backdrop {
+  background: #e3d4bb;
+}
+.mail-reader button {
+  font: inherit;
+  cursor: pointer;
+}
+.mail-reader button:focus-visible {
+  outline-offset: -4px;
+}
+
+.mail-reader-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  min-height: calc(54px + env(safe-area-inset-top));
+  padding: max(9px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) 8px
+    max(16px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.mail-reader-bar button {
+  border: 0;
+  background: transparent;
+  color: #554b41;
+  pointer-events: auto;
+  padding: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.mail-reading-room {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(58px + env(safe-area-inset-top));
+  background:
+    radial-gradient(ellipse at 50% 15%, #fffcf7, transparent 78%), var(--paper);
+}
+.mail-reader[data-stage="opening"] .mail-reading-room {
+  animation: mail-sheet-appear 0.85s ease-out both;
+}
+.mail-paper-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mail-paper {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+  padding: clamp(18px, 6vh, 68px) clamp(27px, 7vw, 65px) max(11vh, 65px);
+}
+.mail-paper-heading {
+  margin-bottom: clamp(24px, 4vh, 44px);
+}
+.mail-paper-heading svg {
+  color: #925e48;
+  margin-bottom: 9px;
+}
+.mail-paper-heading h2 {
+  color: var(--written-ink);
+  font: 400 clamp(28px, 5vw, 44px) / 1.5 var(--letter-hand);
+  letter-spacing: 0.035em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mail-paper-heading h2:focus {
+  outline: none;
+}
+.mail-words {
+  font: 400 clamp(19px, 3.8vw, 24px) / 1.95 var(--letter-hand);
+  letter-spacing: 0.035em;
+  overflow-wrap: anywhere;
+}
+.mail-words p {
+  margin: 0 0 1.2em;
+  white-space: pre-wrap;
+}
+.mail-words strong {
+  font-weight: 700;
+}
+.mail-ink-set {
+  color: var(--written-ink);
+}
+.mail-ink-pending {
+  color: var(--waiting-ink);
+}
+.mail-ink-moving {
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.mail-photo {
+  width: auto;
+  max-width: 100%;
+  max-height: 80dvh;
+  display: block;
+  margin: 24px auto 0;
+  object-fit: contain;
+}
+.mail-audio-dock {
+  flex: none;
+  border-top: 1px solid #c9bda380;
+  background: #f5efe4;
+  padding: 10px max(16px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.mail-audio-dock > p {
+  color: #705a49;
+  font-size: 12px;
+  text-align: center;
+  margin: 0 0 7px;
+}
+.mail-audio-controls {
+  display: flex;
+  align-items: center;
+  width: min(100%, 39rem);
+  margin: auto;
+  gap: clamp(8px, 2vw, 16px);
+}
+.mail-audio-button {
+  border: none;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #fff6e7;
+  background: #774637;
+}
+.mail-audio-label {
+  font: 15px var(--letter-hand);
+  white-space: nowrap;
+}
+.mail-audio-controls input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #8a5341;
+  cursor: pointer;
+  height: 30px;
+}
+.mail-audio-time {
+  color: #655b50;
+  white-space: nowrap;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The envelope is the viewport itself. Its four paper folds separate from the page below. */
+.mail-reader .mail-envelope-surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  perspective: 1200px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    #dcc8a7 0%,
+    #e7d8be 65%,
+    #decdb0
+  );
+  color: #594331;
+  text-align: center;
+  animation: mail-arrive 0.4s ease-out both;
+}
+.mail-reader .mail-envelope-surface:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.mail-envelope-pocket,
+.mail-envelope-flap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mail-envelope-pocket {
+  filter: drop-shadow(0 -1px 1px #66513e44);
+}
+.mail-envelope-pocket::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 98%, 50% 39%, 100% 98%, 100% 100%, 0 100%);
+  background: linear-gradient(169deg, #ede1ca 27%, #f5ead6 90%);
+}
+.mail-envelope-flap {
+  height: 54%;
+  transform-origin: top center;
+  filter: drop-shadow(0 3px 3px #57412d48);
+}
+.mail-envelope-flap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 8%, 51% 99%, 50% 100%, 49% 99%, 0 8%);
+  background: radial-gradient(ellipse at 50% 5%, #f7edda, #e9d9bf 92%);
+}
+.mail-seal {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: clamp(74px, 13vw, 98px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border-radius: 48% 52% 47% 51% / 54% 44% 55% 47%;
+  background: radial-gradient(
+    ellipse at 38% 28%,
+    #b05b48 1%,
+    #904231 40%,
+    #6e2b21 76%,
+    #a55341 92%
+  );
+  box-shadow:
+    inset 1px 2px 2px #e4a39896,
+    inset -2px -4px 3px #521e1e8c,
+    0 4px 5px #61402c4d;
+  display: grid;
+  place-items: center;
+  transition: scale 0.2s;
+}
+.mail-seal span {
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #652a22;
+  box-shadow:
+    0 1px 0 #cd83706b,
+    inset 0 1px 2px #541e15a1;
+  font: 400 clamp(23px, 4.5vw, 30px) var(--letter-hand);
+  color: #f4cfb7;
+  text-shadow: 1px 1px 0 #542018;
+}
+.mail-envelope-address,
+.mail-envelope-hint {
+  position: absolute;
+  left: 8%;
+  width: 84%;
+}
+.mail-envelope-address {
+  top: 21%;
+  font: 400 clamp(28px, 5.5vw, 54px) / 1.4 var(--letter-hand);
+  letter-spacing: 0.09em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.mail-envelope-hint {
+  top: 74%;
+  color: #756354;
+  font: 400 clamp(16px, 3vw, 20px) / 1.5 var(--letter-hand);
+  letter-spacing: 0.09em;
+}
+.mail-reader[data-stage="opening"] .mail-envelope-surface {
+  animation: mail-away 0.85s ease-in-out both;
+}
+.mail-reader[data-stage="opening"] .mail-envelope-flap {
+  animation: mail-lift 0.78s cubic-bezier(0.38, 0.01, 0.35, 1) both;
+}
+.mail-reader[data-stage="opening"] .mail-envelope-pocket {
+  animation: mail-pocket-away 0.8s ease-in both;
+}
+.mail-reader[data-stage="opening"]
+  :is(.mail-seal, .mail-envelope-address, .mail-envelope-hint) {
+  animation: mail-seal-away 0.3s ease-in both;
+}
+@keyframes mail-arrive {
+  from {
+    opacity: 0.3;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mail-lift {
+  to {
+    transform: rotateX(147deg);
+    opacity: 0.2;
+  }
+}
+@keyframes mail-pocket-away {
+  to {
+    transform: translateY(60%);
+  }
+}
+@keyframes mail-seal-away {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mail-away {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mail-sheet-appear {
+  from {
+    transform: translateY(6vh);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-reader *,
+  .mail-reader *::before {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+@media (forced-colors: active) {
+  .mail-ink-moving {
+    color: CanvasText;
+    background: none !important;
+  }
+}

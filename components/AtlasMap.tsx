@@ -194,7 +194,7 @@ export default function AtlasMap({
     hasLocation,
   );
   const memories: Memory[] = [
-    ...(primary
+    ...(primary && !trips.some((trip) => trip.id === "primary" && trip.footprint)
       ? [{ ...primary, id: primaryId, title: "旅行相册", description: "" }]
       : []),
     ...trips.flatMap(tripMemories),

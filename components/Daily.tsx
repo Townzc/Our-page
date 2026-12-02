@@ -280,13 +280,13 @@ export function LifeCards({
           </h3>
           <button
             aria-label="编辑日期和身份设置"
-            className="tiny-btn"
+            className="date-settings-link"
             onClick={() => {
               setDraft(data.value);
               setEditing(true);
             }}
           >
-            <Settings2 size={16} />
+            <Settings2 size={14} aria-hidden="true" /> 日期设置
           </button>
         </div>
         {events
@@ -393,7 +393,7 @@ export function LifeCards({
               保存日期
             </button>
           </form>
-          {(session?.local || session?.member === "a") && (
+          {session?.member && (
             <button
               className="text-action"
               onClick={() => {
@@ -401,7 +401,7 @@ export function LifeCards({
                 onGift();
               }}
             >
-              预览生日礼物 <ChevronRight size={14} />
+              {session.member === "a" ? "预览生日礼物" : "打开生日蛋糕"} <ChevronRight size={14} />
             </button>
           )}
           {session && (

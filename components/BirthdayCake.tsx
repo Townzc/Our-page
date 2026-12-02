@@ -84,7 +84,7 @@ function drawFireworks(canvas: HTMLCanvasElement) {
   return () => cancelAnimationFrame(frame);
 }
 
-export default function BirthdayCake({ onContinue }: { onContinue: () => void }) {
+export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boolean; onContinue: () => void }) {
   const [lit, setLit] = useState(true);
   const [fireworks, setFireworks] = useState(false);
   const [listening, setListening] = useState(false);
@@ -209,7 +209,7 @@ export default function BirthdayCake({ onContinue }: { onContinue: () => void })
   return (
     <section className="birthday-cake">
       <div className="birthday-cake-copy">
-        <h3>{lit ? "闭上眼，许个愿" : "生日快乐，小宝"}</h3>
+        <h3>{lit ? "闭上眼，许个愿" : cakeOnly ? "愿你的心愿成真" : "生日快乐，小宝"}</h3>
         {lit ? <p>吹一口气，或轻点蜡烛。</p> : null}
       </div>
       <div className="birthday-cake-stage">
@@ -239,14 +239,18 @@ export default function BirthdayCake({ onContinue }: { onContinue: () => void })
           </button>
         ) : (
           <button type="button" className="birthday-cake-cta" ref={continueButton} onClick={onContinue}>
-            翻开回忆 <ArrowRight size={17} aria-hidden="true" />
+            {cakeOnly ? "回到日常" : "翻开回忆"} <ArrowRight size={17} aria-hidden="true" />
           </button>
         )}
         {lit ? (
           <button type="button" className="birthday-cake-tap" onClick={extinguish}>
             <Sparkles size={14} aria-hidden="true" /> 点一下熄灭
           </button>
-        ) : null}
+        ) : (
+          <button type="button" className="birthday-cake-tap" disabled={fireworks} onClick={() => setFireworks(true)}>
+            <Sparkles size={14} aria-hidden="true" /> 再放一次烟花
+          </button>
+        )}
         <p className="birthday-cake-hint" role="status">{hint}</p>
       </div>
       {fireworks ? <canvas ref={canvas} className="birthday-fireworks" aria-hidden="true" /> : null}

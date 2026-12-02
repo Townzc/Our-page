@@ -1,7 +1,48 @@
+.daily-cake-entry {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 16px clamp(17px, 3vw, 30px);
+  margin-bottom: 22px;
+  border: 1px solid #d8c8b5;
+  border-radius: 10px;
+  color: #694c3d;
+  background: linear-gradient(110deg, #f5e8dd, #faf5e9 75%);
+  text-decoration: none;
+}
+.daily-cake-entry:hover, .daily-cake-entry:focus-visible { border-color: #a68065; }
+.daily-cake-entry span { flex: 1; }
+.daily-cake-entry strong { display: block; font: 600 20px/1.4 var(--serif); }
+.daily-cake-entry small { font-size: 13px; }
+
+.paper-dialog[open]:has(> .birthday-cake) {
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  color: #ffedd4;
+  background: radial-gradient(ellipse at 50% 51%, #5f393b, #30212c 58%, #1c1924);
+}
+.paper-dialog:has(> .birthday-cake) > .dialog-heading {
+  width: min(100%, 900px);
+  margin: 0 auto;
+}
+.paper-dialog:has(> .birthday-cake) .dialog-heading h2 { font-size: 18px; font-weight: 500; }
+.paper-dialog:has(> .birthday-cake) .round-btn { color: #ffecd5; background: transparent; border-color: #aa8576; }
+
 .birthday-cake {
   position: relative;
   isolation: isolate;
-  margin-bottom: 6px;
+  width: min(100%, 580px);
+  margin: 0 auto;
   overflow: visible;
   min-width: 0;
   padding: 27px 16px 13px;
@@ -11,11 +52,7 @@
     radial-gradient(circle at 15% 27%, #dec68b 0 .7px, transparent 1.8px),
     radial-gradient(circle at 83% 31%, #e6ccab 0 .7px, transparent 2px),
     radial-gradient(circle at 22% 64%, #e0c6a0 0 1px, transparent 2px),
-    radial-gradient(circle at 77% 65%, #e5bd8e 0 .8px, transparent 2px),
-    radial-gradient(ellipse at 50% 54%, #62403e 0, #382733 48%, #261f2a 100%);
-  border: 1px solid #956b57;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 5px #f8ddaa0d;
+    radial-gradient(circle at 77% 65%, #e5bd8e 0 .8px, transparent 2px);
 }
 
 .birthday-cake-copy h3 {
