@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ArrowRight, Mail } from "lucide-react";
 import Dialog from "./Dialog";
+import BirthdayCake from "./BirthdayCake";
 import type { AtlasEntry } from "@/lib/atlas-catalog";
 import { photoUrl } from "@/lib/photo-url";
 export default function Gift({
@@ -13,7 +14,7 @@ export default function Gift({
   onClose: () => void;
   onLetters: () => void;
 }) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(-1);
   // Give every journey a turn before adding a second chapter from the same album.
   const groups = albums.map((album) => {
     const cover = album.photos.find((p) => p.id === album.cover);
@@ -33,7 +34,9 @@ export default function Gift({
   const frame = frames[step];
   return (
     <Dialog title="给你的生日礼物" onClose={onClose}>
-      {frame ? (
+      {step === -1 ? (
+        <BirthdayCake onContinue={() => setStep(0)} />
+      ) : frame ? (
         <article className="gift-slide">
           <img
             src={photoUrl(frame.photo.id, false, frame.album.tripAlbum)}

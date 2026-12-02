@@ -1,0 +1,260 @@
+.birthday-cake {
+  position: relative;
+  isolation: isolate;
+  margin-bottom: 6px;
+  overflow: visible;
+  min-width: 0;
+  padding: 27px 16px 13px;
+  text-align: center;
+  color: #fdf3dc;
+  background:
+    radial-gradient(circle at 15% 27%, #dec68b 0 .7px, transparent 1.8px),
+    radial-gradient(circle at 83% 31%, #e6ccab 0 .7px, transparent 2px),
+    radial-gradient(circle at 22% 64%, #e0c6a0 0 1px, transparent 2px),
+    radial-gradient(circle at 77% 65%, #e5bd8e 0 .8px, transparent 2px),
+    radial-gradient(ellipse at 50% 54%, #62403e 0, #382733 48%, #261f2a 100%);
+  border: 1px solid #956b57;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 5px #f8ddaa0d;
+}
+
+.birthday-cake-copy h3 {
+  margin: 0;
+  font-size: clamp(25px, 5vw, 37px);
+  font-weight: 500;
+  letter-spacing: .14em;
+  font-family: ui-serif, "Songti SC", "Noto Serif CJK SC", serif;
+}
+
+.birthday-cake-copy p,
+.birthday-cake-hint {
+  margin: 7px 0 0;
+  color: #f1d8c3;
+  font-size: 12px;
+}
+
+.birthday-cake-stage {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  min-height: 219px;
+  margin-top: 10px;
+  padding: 0 0 20px;
+}
+
+.birthday-cake-art {
+  display: block;
+  position: relative;
+  width: min(228px, 100%);
+  height: 199px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.birthday-cake-art:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.birthday-cake-art:focus-visible,
+.birthday-cake-cta:focus-visible,
+.birthday-cake-tap:focus-visible {
+  outline: 2px solid #fae0a8;
+  outline-offset: 5px;
+  border-radius: 3px;
+}
+
+.birthday-cake-plate {
+  position: absolute;
+  width: 100%;
+  height: 23px;
+  bottom: 5px;
+  left: 0;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #866154, #d7ab79 22%, #f1cf91 44%, #a47457 80%, #734a48);
+  box-shadow: 0 9px 22px #170b1899, inset 0 -4px 3px #865d52;
+}
+
+.birthday-cake-tier {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50% / 24%;
+  background:
+    radial-gradient(ellipse at 38% 28%, #fffbe9bf, transparent 48%),
+    linear-gradient(90deg, #b76c66, #f2b1a2 18%, #f0b0a1 68%, #aa655f);
+  box-shadow: inset 0 -6px 10px #8748444f, 0 3px 4px #3017225c;
+}
+
+.birthday-cake-tier::before {
+  position: absolute;
+  content: "";
+  inset: 0 0 auto;
+  height: 49%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 43% 36%, #fff9de 0, #f9d9bb 53%, #d9a380 100%);
+  box-shadow: 0 2px 1px #b87e6b52, inset 0 1px 0 #fff7db;
+}
+
+.birthday-cake-tier::after {
+  position: absolute;
+  content: "";
+  inset: 58% 7% auto;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe6c5 0 1.65px, transparent 2.65px) 0 50% / 11px 7px repeat-x;
+  opacity: .85;
+}
+
+.birthday-cake-tier-base {
+  width: 87%;
+  bottom: 17px;
+  height: 71px;
+}
+
+.birthday-cake-tier-top {
+  width: 64%;
+  bottom: 69px;
+  height: 60px;
+}
+
+.birthday-cake-candles {
+  position: absolute;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 23px;
+  left: 50%;
+  bottom: 112px;
+  width: 110px;
+  transform: translateX(-50%);
+}
+
+.birthday-cake-candle {
+  position: relative;
+  display: block;
+  width: 7px;
+  height: 38px;
+  border-radius: 3px 3px 1.5px 1.5px;
+  background: repeating-linear-gradient(-30deg, #e7bd86 0 4px, #f7e1b7 4px 7px);
+  box-shadow: inset -1.5px 0 2px #b08450, 1px 2px 4px #9e6b4d99;
+}
+
+.birthday-cake-candle:nth-child(2) {
+  height: 52px;
+}
+
+.birthday-cake-candle:nth-child(3) .birthday-cake-flame {
+  animation-delay: -.9s;
+}
+
+.birthday-cake-candle:nth-child(2) .birthday-cake-flame {
+  animation-delay: -.4s;
+}
+
+.birthday-cake-candle::after {
+  position: absolute;
+  content: "";
+  top: -4px;
+  left: 3px;
+  width: 1.5px;
+  height: 5px;
+  border-radius: 100px;
+  background: #342834;
+}
+
+.birthday-cake-flame {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 3px);
+  left: -2px;
+  width: 11px;
+  height: 22px;
+  border-radius: 65% 35% 57% 43% / 70% 70% 30% 30%;
+  background: radial-gradient(ellipse at 49% 75%, #fffbdf, #ffe090 38%, #ffb245 70%, #ed694b 100%);
+  box-shadow: 0 0 12px #ffbc5e, 0 0 27px #ffa86480, 0 0 55px #ff9b666b;
+  transform-origin: 50% 100%;
+  animation: birthday-flame 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes birthday-flame {
+  0%, 100% { transform: rotate(-7deg) scaleY(.91); }
+  35% { transform: rotate(9deg) scaleY(1.02); }
+  73% { transform: rotate(0deg) scaleY(1.14); }
+}
+
+.birthday-cake-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 63px;
+  gap: 11px;
+}
+
+.birthday-cake-cta,
+.birthday-cake-tap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+}
+
+.birthday-cake-cta {
+  border: 1px solid #f4e1bd;
+  background: #f5dcb0;
+  color: #3d2932;
+}
+
+.birthday-cake-cta:disabled {
+  opacity: .68;
+  cursor: wait;
+}
+
+.birthday-cake-tap {
+  border: 1px solid #debaa66e;
+  background: transparent;
+  color: #f8ead3;
+}
+
+.birthday-cake-hint {
+  flex-basis: 100%;
+  min-height: 16px;
+  margin: 0;
+}
+
+.birthday-fireworks {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+@media (max-width: 430px) {
+  .birthday-cake {
+    padding-inline: 10px;
+  }
+
+  .birthday-cake-stage {
+    min-height: 205px;
+    padding-bottom: 6px;
+  }
+
+  .birthday-cake-actions {
+    gap: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .birthday-cake-flame {
+    animation: none;
+  }
+}
