@@ -420,5 +420,8 @@
 .journal-jump-secondary { background: transparent; border-color: #85918e; color: #efe7d4; }
 .journal-jump-secondary:hover { background: #33434a; }
 @media (max-width: 600px) {
-  .atlas-journal-actions { grid-column: 1 / -1; }
+  .atlas-journal-actions {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
 }
