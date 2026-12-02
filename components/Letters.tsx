@@ -331,13 +331,23 @@ export default function Letters() {
           <small>
             {dateLabel(opened.opensAt)} · {zone}
           </small>
-          <p>{opened.body}</p>
-          {opened.image && <img src={opened.image} alt="随信附上的照片" />}
           {opened.voice && (
             <div className="letter-voice">
               <VoicePlayer voice={opened.voice} />
             </div>
           )}
+          <p>
+            {opened.body
+              .split(/(\*\*[^*\n]+\*\*)/g)
+              .map((part, index) =>
+                index % 2 ? (
+                  <strong key={index}>{part.slice(2, -2)}</strong>
+                ) : (
+                  part
+                ),
+              )}
+          </p>
+          {opened.image && <img src={opened.image} alt="随信附上的照片" />}
         </article>
       ) : (
         <>

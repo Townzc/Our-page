@@ -393,7 +393,7 @@ export function LifeCards({
               保存日期
             </button>
           </form>
-          {session?.local && (
+          {(session?.local || session?.member === "a") && (
             <button
               className="text-action"
               onClick={() => {
