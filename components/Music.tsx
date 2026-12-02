@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, Music2 } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import DailyTrackPlayer from "./DailyTrackPlayer";
 import { playBirthdaySong } from "../lib/birthday-song";
 
 type BirthdayCue = "prepare" | "celebrate" | "release" | "finish";
 const birthdayCueEvent = "atlas-birthday-music";
 const muteKey = "atlas-music-muted";
-const trackPath = "/album/hamilton-an-american-musical-original-broadway-cast/1025210938?i=1025212458";
+const alternateTrack = "lin-manuel-miranda";
+const alternateSong = "helpless-3628523";
 
 export function cueBirthdayMusic(cue: BirthdayCue) {
   window.dispatchEvent(new CustomEvent(birthdayCueEvent, { detail: cue }));
 }
 
 export default function Music() {
-  const [open, setOpen] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const [birthdayActive, setBirthdayActive] = useState(false);
   const interrupted = voiceActive || birthdayActive;
-  const showPlayer = open && !interrupted;
 
   useEffect(() => {
     let audio: AudioContext | null = null;
@@ -41,7 +41,7 @@ export default function Music() {
         return;
       }
 
-      // The Apple iframe owns its playback. Unmount it for the microphone and birthday song.
+      // Give the microphone and the birthday melody exclusive use of the sound.
       setBirthdayActive(true);
       if (celebrating) return;
       celebrating = cue === "celebrate";
@@ -79,44 +79,26 @@ export default function Music() {
     };
   }, []);
 
-  function togglePlayer() {
-    if (!open) {
-      try { sessionStorage.removeItem(muteKey); } catch { /* Storage is optional. */ }
-    }
-    setOpen(!open);
-  }
-
   return (
-    <>
-      <button
-        type="button"
-        className="music-toggle"
-        aria-expanded={showPlayer}
-        aria-controls="daily-soundtrack"
-        aria-label={showPlayer ? "关闭 Helpless 播放器" : "打开日常配乐 Helpless"}
-        disabled={interrupted}
-        onClick={togglePlayer}
-      >
-        <Music2 size={15} aria-hidden="true" />
-        <span lang="en">Helpless</span>
-        <ChevronDown size={14} aria-hidden="true" />
-      </button>
-      <section id="daily-soundtrack" className="daily-soundtrack" aria-label="日常配乐" hidden={!showPlayer}>
-        {showPlayer && (
-          <>
-            <iframe
-              title="Apple Music · Helpless · 汉密尔顿原百老汇卡司"
-              src={`https://embed.music.apple.com${trackPath}`}
-              height="175"
-              allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write"
-              sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation"
-            />
-            <a href={`https://music.apple.com${trackPath}`} target="_blank" rel="noreferrer">
-              在 Apple Music 中打开 <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          </>
-        )}
-      </section>
-    </>
+    <DailyTrackPlayer
+      interrupted={interrupted}
+      onRequestPlay={() => {
+        try { sessionStorage.removeItem(muteKey); } catch { /* Storage is optional. */ }
+      }}
+      fallback={(
+        <>
+          <p className="daily-track-status" role="status">轻点下方播放键，用 Audiomack 收听整首。</p>
+          <iframe
+            title="Audiomack · Helpless · 汉密尔顿百老汇原卡司"
+            src={`https://audiomack.com/embed/song/${alternateTrack}/${alternateSong}`}
+            height="252"
+            allow="autoplay; encrypted-media"
+          />
+          <a href={`https://audiomack.com/${alternateTrack}/song/${alternateSong}`} target="_blank" rel="noreferrer">
+            在 Audiomack 中打开 <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        </>
+      )}
+    />
   );
 }
