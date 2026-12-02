@@ -1,0 +1,3 @@
+The city search index contains a subset of [GeoNames geographical data](https://www.geonames.org/), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+It combines the worldwide cities5000 gazetteer with additional cities500 entries for mainland China, Hong Kong, Macau and Taiwan. The index extracts coordinates and administrative areas, omits historical places and city subdivisions, and adds simplified Chinese display names and common travel aliases. The upstream files and transformation are documented in [the generation script](../scripts/build-city-index.py).

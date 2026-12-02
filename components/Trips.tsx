@@ -9,6 +9,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import CitySearch from "./CitySearch";
+import { wishPlace, type WishPlace } from "@/lib/wish";
 import TripMap, { type MapPoint, type RoutePoint } from "./TripMap";
 import "./maps.css";
 
@@ -35,8 +37,8 @@ export type Trip = {
   name: string;
   note: string;
   days: Day[];
-  footprint?: MapPoint & {
-    city: string;
+  destination?: WishPlace;
+  footprint?: WishPlace & {
     group?: string;
     visited?: { id: string; name: string; day: string }[];
   };
@@ -44,7 +46,7 @@ export type Trip = {
 };
 type Snapshot = { value: Trip[] | null; revision: number };
 type Editor =
-  | { kind: "trip"; item: Trip; startDate?: string; endDate?: string }
+  | { kind: "trip"; item: Trip; startDate?: string; endDate?: string; cityQuery?: string }
   | { kind: "day"; item: Day }
   | { kind: "stop"; item: Stop };
 
@@ -189,7 +191,11 @@ function Modal({
   );
 }
 
-export default function Trips({ initialName }: { initialName?: string } = {}) {
+export default function Trips({ initialName, initialDestination, requestedTripId }: {
+  initialName?: string;
+  initialDestination?: WishPlace;
+  requestedTripId?: string;
+} = {}) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [revision, setRevision] = useState(0);
   const [status, setStatus] = useState<
@@ -210,10 +216,15 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
   );
   const [archive, setArchive] = useState<{
     visited: string[];
-    city: string;
-    lat: string;
-    lng: string;
+    query: string;
+    place?: WishPlace;
   }>();
+  useEffect(() => {
+    if (requestedTripId) {
+      selectTrip(requestedTripId);
+      selectDay("");
+    }
+  }, [requestedTripId]);
   const offeredName = useRef("");
   useEffect(() => {
     if (
@@ -224,10 +235,10 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
       offeredName.current = initialName;
       setEditor({
         kind: "trip",
-        item: { ...newTrip(), name: initialName.slice(0, 100) },
+        item: { ...newTrip(), name: initialName.slice(0, 100), destination: initialDestination },
       });
     }
-  }, [status, initialName]);
+  }, [status, initialName, initialDestination]);
   const [ask, setAsk] = useState<{ text: string; run: () => void }>();
   const [remote, setRemote] = useState<Snapshot>();
   const [requestId, reload] = useState(0);
@@ -337,7 +348,11 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
   const completeEditor = (event: FormEvent) => {
     event.preventDefault();
     if (!editor || busy.current) return;
-    const name = editor.item.name.trim();
+    const name = editor.item.name.trim() || (editor.kind === "trip" ? editor.item.destination?.city : "");
+    if (editor.kind === "trip" && editor.cityQuery?.trim() && !editor.item.destination) {
+      setEditorError("请从搜索结果中选中目的地城市。");
+      return;
+    }
     if (!name) return;
     if (editor.kind === "trip") {
       let days = editor.item.days;
@@ -466,14 +481,11 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
   const closeAsk = () => setAsk(undefined);
   const startArchive = () => {
     if (!trip) return;
-    const point = trip.days
-      .flatMap((d) => d.stops)
-      .find((stop) => stop.lat && stop.lng);
+    const place = trip.footprint ?? trip.destination;
     setArchive({
       visited: trip.footprint?.visited?.map((v) => v.id) ?? [],
-      city: trip.footprint?.city || "",
-      lat: trip.footprint?.lat.toString() || point?.lat || "",
-      lng: trip.footprint?.lng.toString() || point?.lng || "",
+      query: place?.city ?? "",
+      place,
     });
   };
   const title = "双人旅行手册";
@@ -593,6 +605,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                   onClick={() => {
                     selectTrip(item.id);
                     selectDay("");
+                    if (requestedTripId) window.location.hash = "trips/plan/" + encodeURIComponent(item.id);
                   }}
                 >
                   {item.name}
@@ -619,9 +632,10 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                   </a>
                 )}
                 <button disabled={unavailable} onClick={startArchive}>
-                  {trip.footprint ? "编辑地图足迹" : "将旅行收进足迹地图"} ↗
+                  {trip.footprint ? "编辑地图足迹" : "去过了，点亮城市"} ↗
                 </button>
-                {trip.footprint && <span>已点亮 · {trip.footprint.city}</span>}
+                {trip.footprint ? <span>已点亮 · {trip.footprint.city}</span> :
+                  trip.destination && <span>想去 · {trip.destination.city}</span>}
               </div>
               <nav className="trip-days" aria-label="行程天数">
                 {trip.days.map((item, index) => (
@@ -779,7 +793,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
               <p className="trip-caption">
                 {points.length
                   ? "按游览顺序连线。打开对应地点的导航可查看实际路线。"
-                  : "为行程添加经纬度，即可在地图上点亮地点。"}
+                  : "保存地点位置后，可以在这里查看行程路线。"}
               </p>
               {displayedDays.map(
                 (d) =>
@@ -829,6 +843,21 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                 </select>
               </Field>
             )}
+            {editor.kind === "trip" && !editor.item.footprint && (
+              <CitySearch
+                value={editor.cityQuery ?? editor.item.destination?.city ?? ""}
+                label="目的地城市"
+                placeholder="搜索想去的城市"
+                onChange={(cityQuery) => {
+                  setEditor({ ...editor, cityQuery, item: { ...editor.item, destination: undefined } });
+                  setEditorError("");
+                }}
+                onSelect={(city) => {
+                  setEditor({ ...editor, cityQuery: city.city, item: { ...editor.item, destination: wishPlace(city) } });
+                  setEditorError("");
+                }}
+              />
+            )}
             <Field
               label={
                 editor.kind === "trip"
@@ -843,8 +872,9 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
               }
             >
               <input
-                autoFocus
-                required
+                autoFocus={editor.kind !== "trip"}
+                required={editor.kind !== "trip" || !editor.item.destination}
+                placeholder={editor.kind === "trip" ? editor.item.destination?.city : undefined}
                 maxLength={100}
                 value={editor.item.name}
                 onChange={(e) => patchEditor("name", e.target.value)}
@@ -1034,7 +1064,9 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                     onChange={(e) => patchEditor("notes", e.target.value)}
                   />
                 </Field>
-                <div className="trip-field-row">
+                <details>
+                  <summary>精确位置（选填）</summary>
+                  <div className="trip-field-row">
                   <Field label="纬度（选填）">
                     <input
                       type="number"
@@ -1058,6 +1090,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                     />
                   </Field>
                 </div>
+                </details>
                 {process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY && (
                   <>
                     {pickOnMap ? (
@@ -1078,7 +1111,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
               <button
                 className="trip-gold"
                 type="submit"
-                disabled={!editor.item.name.trim() || unavailable}
+                disabled={(!editor.item.name.trim() && !(editor.kind === "trip" && editor.item.destination)) || unavailable}
               >
                 保存
               </button>
@@ -1196,7 +1229,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
             className="trip-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!archive.city.trim()) return;
+              if (!archive.place) return;
               updateTrip({
                 ...trip,
                 footprint: {
@@ -1210,52 +1243,23 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
                         day: d.name,
                       })),
                   ),
-                  city: archive.city.trim(),
-                  lat: Number(archive.lat),
-                  lng: Number(archive.lng),
+                  city: archive.place.city,
+                  lat: archive.place.lat,
+                  lng: archive.place.lng,
+                  cityId: archive.place.cityId,
+                  country: archive.place.country,
+                  region: archive.place.region,
                 },
               });
               setArchive(undefined);
             }}
           >
-            <Field label="城市名称">
-              <input
-                maxLength={40}
-                required
-                value={archive.city}
-                onChange={(e) =>
-                  setArchive({ ...archive, city: e.target.value })
-                }
-              />
-            </Field>
-            <div className="trip-field-row">
-              <Field label="城市纬度">
-                <input
-                  type="number"
-                  step="any"
-                  min="-90"
-                  max="90"
-                  required
-                  value={archive.lat}
-                  onChange={(e) =>
-                    setArchive({ ...archive, lat: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label="城市经度">
-                <input
-                  type="number"
-                  step="any"
-                  min="-180"
-                  max="180"
-                  required
-                  value={archive.lng}
-                  onChange={(e) =>
-                    setArchive({ ...archive, lng: e.target.value })
-                  }
-                />
-              </Field>
-            </div>
+            <CitySearch
+              label="去过的城市"
+              value={archive.query}
+              onChange={(query) => setArchive({ ...archive, query, place: undefined })}
+              onSelect={(city) => setArchive({ ...archive, query: city.city, place: wishPlace(city) })}
+            />
             {trip.days.some((d) => d.stops.length > 0) && (
               <fieldset className="trip-visited">
                 <legend>收进相册的已去地点</legend>
@@ -1282,7 +1286,7 @@ export default function Trips({ initialName }: { initialName?: string } = {}) {
             )}
             <p>点亮后，可以从首页地图打开这段旅行的相册。</p>
             <div className="trip-form-actions">
-              <button className="trip-gold" disabled={!archive.city.trim()}>
+              <button className="trip-gold" disabled={!archive.place}>
                 保存足迹
               </button>
               <button type="button" onClick={() => setArchive(undefined)}>

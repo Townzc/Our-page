@@ -9,11 +9,13 @@ import {
   Globe2,
   Heart,
   Mail,
+  MapPinPlus,
   Plane,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { AtlasCatalog, AtlasEntry } from "@/lib/atlas-catalog";
 import type { Journal } from "@/lib/journal";
+import type { WishPlace } from "@/lib/wish";
 import type { Member } from "@/lib/local";
 import AtlasMap from "./AtlasMap";
 import DatePlay from "./DatePlay";
@@ -39,7 +41,7 @@ const tabs = [
   { key: "trips", name: "旅行", icon: Plane },
   { key: "letters", name: "信箱", icon: Mail },
 ] as const;
-type Section = { kind: "dates" | "trip"; id: string };
+type Section = { kind: "dates" | "trip" | "wish" | "plan"; id: string };
 function readLocation() {
   const [name, kind, rawId = ""] = window.location.hash.slice(1).split("/");
   const tab: Tab =
@@ -47,12 +49,15 @@ function readLocation() {
       ? "today"
       : (tabs.find((t) => t.key === name)?.key ?? "atlas");
   let section: Section | undefined;
-  if (kind === "dates" || kind === "trip") {
+  if (kind === "dates" || kind === "trip" || kind === "wish" || kind === "plan") {
     try {
       section = { kind, id: decodeURIComponent(rawId) };
     } catch {}
   }
-  const panel = name === "wheel" ? "wheel" : name === "today" && kind === "cake" ? "gift" : "";
+  let panel = "";
+  if (name === "wheel") panel = "wheel";
+  else if (tab === "today" && kind === "cake") panel = "gift";
+  else if (tab === "atlas" && kind === "wishes") panel = "wishes";
   return { tab, section, panel };
 }
 
@@ -93,7 +98,9 @@ export default function Home({
   const cakeFromDaily = useRef(false);
   const [panel, setPanel] = useState("");
   const [theme, setTheme] = useState("");
-  const [wishName, setWishName] = useState("");
+  const [tripDraft, setTripDraft] = useState<{ name: string; destination?: WishPlace }>();
+  const [visitedCount, setVisitedCount] = useState<number>();
+  const [focusRequest, setFocusRequest] = useState(0);
   const opener = useRef<HTMLElement | null>(null);
   const catalogRequest = useRef<AbortController | null>(null);
   const refreshCatalog = useCallback(() => {
@@ -185,6 +192,8 @@ export default function Home({
       ? albums.find((a) => a.id === section.id)
       : undefined;
   function changePanel(next: string) {
+    if (!next && window.location.hash === "#atlas/wishes")
+      window.history.replaceState(window.history.state, "", "#atlas");
     if (!next && window.location.hash === "#wheel")
       window.history.replaceState(window.history.state, "", "#today");
     setPanel(next);
@@ -193,8 +202,16 @@ export default function Home({
     <DatePlay
       panel={panel}
       setPanel={changePanel}
-      onPlan={(name) => {
-        setWishName(name);
+      member={member}
+      onShowWishMap={(id) => {
+        setFocusRequest(n => n + 1);
+        setPanel("");
+        setTab("atlas");
+        setSection({ kind: "wish", id });
+        window.location.hash = "atlas/wish/" + encodeURIComponent(id);
+      }}
+      onPlan={(name, destination) => {
+        setTripDraft({ name, destination });
         navigate("trips");
       }}
     />
@@ -233,7 +250,7 @@ export default function Home({
                 aria-current={t.key === tab ? "page" : undefined}
                 onClick={(e) => {
                   e.preventDefault();
-                  setWishName("");
+                  setTripDraft(undefined);
                   navigate(t.key);
                 }}
               >
@@ -252,7 +269,7 @@ export default function Home({
               <div className="overview-spread">
                 <div className="overview-intro">
                   <h1>我们的足迹</h1>
-                  <p>点开一座城市，翻看我们在那里留下的照片。</p>
+                  <p>记下想去的城市，点亮一起走过的地方。</p>
                   <dl className="atlas-stats">
                     <div>
                       <dt>段旅行</dt>
@@ -260,15 +277,19 @@ export default function Home({
                     </div>
                     <div>
                       <dt>座城市</dt>
-                      <dd>{cities.size}</dd>
+                      <dd>{visitedCount ?? cities.size}</dd>
                     </div>
                     <div>
                       <dt>张照片</dt>
                       <dd>{photoCount}</dd>
                     </div>
                   </dl>
+                  <div className="atlas-journal-actions">
+                    <a className="journal-jump" href="#atlas/wishes">
+                      <MapPinPlus size={16} /> 记下想去的城市
+                    </a>
                   <button
-                    className="journal-jump"
+                    className="journal-jump journal-jump-secondary"
                     onClick={() =>
                       document
                         .getElementById("travel-memories")
@@ -283,6 +304,7 @@ export default function Home({
                   >
                     <BookOpen size={16} /> 翻旅行手记 <ArrowDown size={15} />
                   </button>
+                  </div>
                   {theme && (
                     <button
                       className="holiday-link"
@@ -299,6 +321,14 @@ export default function Home({
                 </div>
                 <AtlasMap
                   primary={journal.place}
+                  focusRequest={focusRequest}
+                  focusWishId={section?.kind === "wish" ? section.id : undefined}
+                  onVisitedCount={setVisitedCount}
+                  onTripPlan={(id) => {
+                    setTripDraft(undefined);
+                    window.location.hash = "trips/plan/" + encodeURIComponent(id);
+                    window.scrollTo({ top: 0, behavior: "instant" });
+                  }}
                   dateCities={dateCities}
                   onDateCity={(city) => openSection("dates", city)}
                   onAlbum={() => openAlbum({})}
@@ -362,7 +392,11 @@ export default function Home({
         )}
         {tab === "trips" && (
           <div className="module-wrap">
-            <Trips initialName={wishName || undefined} />
+            <Trips
+              initialName={tripDraft?.name}
+              initialDestination={tripDraft?.destination}
+              requestedTripId={section?.kind === "plan" || section?.kind === "trip" ? section.id : undefined}
+            />
           </div>
         )}
         {tab === "letters" && (

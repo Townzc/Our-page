@@ -1,7 +1,9 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, ChevronRight, MapPin, Plus } from "lucide-react";
 import type { DateAlbumRecord, DatedEntry } from "@/lib/atlas-catalog";
+import type { CityResult, CitySearchResponse } from "@/lib/city-search-types";
+import CitySearch from "./CitySearch";
 import { photoUrl } from "@/lib/photo-url";
 import Dialog from "./Dialog";
 import { useShared } from "./useShared";
@@ -97,25 +99,59 @@ function DateForm({
   const [id] = useState(() => crypto.randomUUID());
   const [start, setStart] = useState("");
   const [issue, setIssue] = useState("");
+  const [query, setQuery] = useState(city);
+  const [selected, setSelected] = useState<CityResult>();
+  const [resolving, setResolving] = useState(false);
+  const lookup = useRef<AbortController | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => () => lookup.current?.abort(), []);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (lookup.current || records.pending || !records.ready) return;
     const data = new FormData(event.currentTarget);
     const field = (key: string) => String(data.get(key) ?? "").trim();
-    const name = city || field("city");
+    const name = previous?.city || query.trim();
     const title = field("title");
     if (!name || !title) {
       setIssue("请填好城市和约会名称。");
       return;
     }
+    let location = previous ?? selected;
+    if (!location) {
+      const controller = new AbortController();
+      lookup.current = controller;
+      setResolving(true);
+      setIssue("");
+      try {
+        const response = await fetch("/api/cities?q=" + encodeURIComponent(name), {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw Error();
+        const result: CitySearchResponse = await response.json();
+        if (controller.signal.aborted) return;
+        location = result.suggested;
+        if (!location) {
+          setIssue(result.cities.length ? "有多座城市符合名称，请选择具体城市。" : "没有找到这座城市，试试其他名称。");
+          requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>("[role=combobox]")?.focus());
+          return;
+        }
+      } catch {
+        if (!controller.signal.aborted) setIssue("暂时无法查找城市，请重试。");
+        return;
+      } finally {
+        lookup.current = null;
+        if (!controller.signal.aborted) setResolving(false);
+      }
+    }
     const end = field("endDate");
     const entry: DateAlbumRecord = {
       id,
-      city: name,
+      city: location.city,
       title,
       description: field("description"),
       date: start,
-      lat: previous?.lat ?? Number(field("lat")),
-      lng: previous?.lng ?? Number(field("lng")),
+      lat: location.lat,
+      lng: location.lng,
       ...(end ? { endDate: end } : {}),
     };
     setIssue("");
@@ -141,38 +177,13 @@ function DateForm({
     });
   }
   return (
-    <form className="paper-form city-date-form" onSubmit={save}>
-      {!city && (
-        <label>
-          城市
-          <input name="city" required maxLength={80} />
-        </label>
-      )}
+    <form className="paper-form city-date-form" ref={form} onSubmit={save}>
       {!previous && (
-        <div className="city-date-fields">
-          <label>
-            城市纬度
-            <input
-              name="lat"
-              type="number"
-              step="any"
-              min="-90"
-              max="90"
-              required
-            />
-          </label>
-          <label>
-            城市经度
-            <input
-              name="lng"
-              type="number"
-              step="any"
-              min="-180"
-              max="180"
-              required
-            />
-          </label>
-        </div>
+        <CitySearch value={query} label="城市名称" placeholder="搜索约会城市"
+          disabled={resolving || records.pending}
+          onChange={(text) => { setQuery(text); setSelected(undefined); setIssue(""); }}
+          onSelect={(place) => { setSelected(place); setQuery(place.city); setIssue(""); }}
+        />
       )}
       <label>
         约会名称
@@ -216,9 +227,9 @@ function DateForm({
         </button>
         <button
           className="ink-button"
-          disabled={!records.ready || records.pending}
+          disabled={!records.ready || records.pending || resolving}
         >
-          {records.pending ? "正在保存…" : "保存并打开相册"}
+          {resolving || records.pending ? "正在保存…" : "保存并打开相册"}
         </button>
       </div>
     </form>

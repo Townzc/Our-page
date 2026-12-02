@@ -1,0 +1,113 @@
+.wish-modes {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 0 14px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.wish-modes button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+}
+.wish-modes button[aria-pressed="true"] {
+  background: #243c46;
+  color: #fffaf0;
+}
+.wish-city-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label ." "input save" "results results";
+  align-items: center;
+  gap: 6px 8px;
+}
+.wish-city-fields > .city-search {
+  display: contents;
+}
+.wish-city-fields .city-search > label {
+  grid-area: label;
+}
+.wish-city-fields .city-search > input {
+  grid-area: input;
+}
+.wish-city-fields .city-search-panel {
+  grid-area: results;
+}
+.wish-city-fields > .ink-button {
+  grid-area: save;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.wish-form-feedback {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.wish-place-icon {
+  color: #566060;
+  flex: 0 0 auto;
+}
+.wish-place-icon.visited {
+  color: #896b39;
+}
+.wish-list > li {
+  display: block;
+  padding: 12px 1px;
+}
+.wish-list > .selected-wish {
+  border-radius: 5px;
+  padding-inline: 8px;
+}
+.wish-row,
+.wish-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wish-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wish-row .wish-check {
+  flex-shrink: 0;
+}
+.wish-row .heart-btn {
+  padding: 6px;
+}
+.wish-actions {
+  margin: 3px 0 0 29px;
+  flex-wrap: wrap;
+  column-gap: 15px;
+}
+.wish-actions button {
+  min-height: 30px;
+}
+.wish-visit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid #b4b6aa;
+  border-radius: 5px;
+  background: transparent;
+  color: #455b58;
+  font: inherit;
+  font-size: 12px;
+}
+.wish-visit.visited {
+  color: #7c5d27;
+  background: #f4e7c9;
+  border-color: #cdb681;
+}
+.wish-list .wish-city-form {
+  margin: 10px 0 2px 29px;
+}

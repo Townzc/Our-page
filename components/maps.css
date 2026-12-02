@@ -67,6 +67,10 @@
   stroke-width: 1;
   opacity: 0.84;
 }
+.atlas-leaders .planned-leader {
+  stroke: #bbb;
+  stroke-dasharray: 2 2;
+}
 .atlas-route {
   stroke: #e1c38a;
   stroke-width: 1.3;
@@ -89,9 +93,9 @@
   pointer-events: none;
 }
 .atlas-mark.wish-mark .atlas-dot {
-  background: #1c313e;
-  border: 1.5px solid #c5d5ce;
-  box-shadow: 0 0 0 3px #bed0ce20;
+  background: #323436;
+  border: 1.5px solid #e0e0e0;
+  box-shadow: 0 0 0 3px #bfbfbf24;
 }
 .atlas-pin-target {
   position: absolute;
@@ -131,24 +135,18 @@
   color: #1a2c35;
 }
 .atlas-mark.wish-mark .atlas-city {
-  color: #d0e0d8;
-  border-color: #a3b6ad88;
+  color: #ececec;
+  background: #333638;
+  border-color: #a0a0a0;
 }
-.atlas-mark.date-mark .atlas-dot,
-.atlas-legend.atlas-dates-legend i {
-  background: #e8aeb1;
+.atlas-mark.wish-mark .atlas-city:is(:hover, :focus-visible) {
+  background: #dedede;
+  color: #232323;
 }
-.atlas-mark.date-mark .atlas-dot {
-  border-color: #fad1d5;
-  box-shadow: 0 0 0 3px #e8aeb133;
-}
-.atlas-mark.date-mark .atlas-city {
-  color: #f6cacf;
-  border-color: #e8aeb188;
-}
-.atlas-mark.date-mark .atlas-city:is(:hover, :focus-visible) {
-  color: #302a32;
-  background: #f0c7ca;
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-dot, .atlas-city {
+    transition: color 220ms, background-color 280ms, border-color 280ms, box-shadow 350ms;
+  }
 }
 .atlas-legend-bar {
   grid-row: 2;
@@ -189,7 +187,7 @@
 }
 .atlas-wishes-legend i {
   background: transparent;
-  border: 1px solid #b4ccc3;
+  border: 1px solid #d0d0d0;
 }
 .atlas-north {
   position: absolute;

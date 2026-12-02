@@ -409,3 +409,16 @@
     aspect-ratio: 2.12;
   }
 }
+
+.atlas-journal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.atlas-journal-actions a { text-decoration: none; }
+.journal-jump-secondary { background: transparent; border-color: #85918e; color: #efe7d4; }
+.journal-jump-secondary:hover { background: #33434a; }
+@media (max-width: 600px) {
+  .atlas-journal-actions { grid-column: 1 / -1; }
+}

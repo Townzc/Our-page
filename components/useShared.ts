@@ -66,7 +66,9 @@ export function useShared<T>(key: string, initial: T) {
         body: JSON.stringify({
           key,
           value,
-          revision: current.current.revision,
+          // The proposed value was derived from this render’s version. A refresh during an
+          // async edit must conflict rather than attach an old value to a newer revision.
+          revision: snapshot.revision,
         }),
       });
       const record = await r.json();

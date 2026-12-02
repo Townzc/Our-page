@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
+  outputFileTracingIncludes: { "/api/cities": ["./data/city-search.json.gz"] },
   async headers() {
     return [
       {

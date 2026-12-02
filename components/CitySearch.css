@@ -1,0 +1,72 @@
+.city-search {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+}
+.city-search label {
+  font-size: .88rem;
+}
+.city-search input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--edge, #cccdc3);
+  border-radius: 6px;
+  background: var(--surface, #fffefa);
+  color: inherit;
+  padding: 9px 11px;
+  font-size: 16px;
+}
+.city-search-panel {
+  overflow: hidden;
+  border: 1px solid var(--edge, #d2d1c7);
+  border-radius: 8px;
+  background: var(--surface, #fffefa);
+}
+.city-search-panel ul {
+  max-height: min(32dvh, 230px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.city-search-panel [role="option"] {
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-height: 42px;
+  cursor: pointer;
+}
+.city-search-panel [role="option"] + [role="option"] {
+  border-top: 1px solid var(--edge, #ecebe2);
+}
+.city-search-panel [role="option"]:is(:hover,[aria-selected="true"]) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.city-search-panel small, .city-search-status {
+  font-size: .82rem;
+  color: var(--sub, #566966);
+}
+.city-search-status {
+  padding: 9px 11px;
+}
+.city-search-status button {
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+}
+.city-search-panel .city-search-source {
+  display: block;
+  border-top: 1px solid var(--edge, #ecebe2);
+  padding: 4px 11px;
+  font-size: .68rem;
+}
+.city-search-source a {
+  text-decoration: underline;
+}
