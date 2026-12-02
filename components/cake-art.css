@@ -1,0 +1,144 @@
+.cake-portrait {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  container-type: inline-size;
+  width: min(100%, 660px, 71svh);
+  aspect-ratio: 4 / 3;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cake-portrait:focus-visible {
+  outline: 2px solid #f0c88b;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.cake-portrait:disabled { opacity: 1; cursor: default; }
+.cake-portrait-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  mask-image:
+    linear-gradient(90deg, transparent, black 13%, black 87%, transparent),
+    linear-gradient(180deg, transparent, black 11%, black 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.cake-portrait-light {
+  position: absolute;
+  inset: 8% 27% 52%;
+  background: radial-gradient(ellipse, #ffd69459 0, #ffc1801a 34%, transparent 71%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 430ms;
+}
+.cake-portrait[data-lit="false"] .cake-portrait-light { opacity: 0; }
+.cake-taper {
+  position: absolute;
+  left: var(--anchor-x);
+  bottom: var(--anchor-bottom);
+  width: 1.45%;
+  height: var(--taper-height);
+  transform: translateX(-50%) rotate(var(--tilt));
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+.cake-taper-rose {
+  --anchor-x: 39%; --anchor-bottom: 69.5%; --taper-height: 15%; --tilt: -4deg;
+  --wax-light: #ffd6c6; --wax: #c28179; --wax-shade: #904f50;
+  --flame-delay: -.36s;
+}
+.cake-taper-pearl {
+  --anchor-x: 50%; --anchor-bottom: 76%; --taper-height: 15.5%; --tilt: 1deg;
+  --wax-light: #ffedbd; --wax: #dbb57f; --wax-shade: #9b704e;
+  --flame-delay: -.89s;
+}
+.cake-taper-gold {
+  --anchor-x: 60.5%; --anchor-bottom: 70%; --taper-height: 14.4%; --tilt: 3deg;
+  --wax-light: #f7d59b; --wax: #c0905f; --wax-shade: #895e47;
+  --flame-delay: -.13s;
+}
+.cake-taper::after {
+  content: "";
+  position: absolute;
+  left: -54%;
+  top: 97%;
+  width: 210%;
+  height: 4%;
+  background: radial-gradient(ellipse, #4723267a, transparent 74%);
+}
+.cake-taper-wax {
+  position: absolute;
+  inset: 0;
+  border-radius: 43% 43% 28% 28% / 3% 3% 1% 1%;
+  background:
+    linear-gradient(90deg, #67412b4a, transparent 23%, #fff4d74f 42%, transparent 65%, #744d314f),
+    repeating-linear-gradient(155deg, transparent 0 .90cqw, #fff0cc80 .96cqw 1.05cqw, transparent 1.12cqw 1.8cqw),
+    linear-gradient(90deg, var(--wax-shade), var(--wax-light) 34%, var(--wax) 78%, var(--wax-shade));
+}
+.cake-taper-wick {
+  position: absolute;
+  bottom: 98%;
+  left: 40%;
+  width: 22%;
+  height: 7%;
+  border-radius: 100px;
+  background: linear-gradient(#53382d, #2c262b 75%, #7c5d44);
+  transform: rotate(7deg);
+  transform-origin: bottom;
+}
+.cake-taper-flame {
+  position: absolute;
+  left: -20%;
+  bottom: 104%;
+  width: 143%;
+  height: 30%;
+  background: radial-gradient(ellipse at 48% 76%, #fffdf5 0 15%, #fff1c2 34%, #ffc670 63%, #ffa05a 84%, #f18456);
+  border-radius: 75% 25% 56% 44% / 76% 67% 33% 24%;
+  box-shadow: 0 0 1.25cqw #ffe097db, 0 0 3.2cqw #ffb764b8, 0 0 6.5cqw #ff9b504a;
+  transform-origin: center 99%;
+  animation: taper-flame-move 1.05s ease-in-out var(--flame-delay) infinite alternate;
+}
+.cake-portrait[data-lit="false"] .cake-taper-flame {
+  animation: none;
+  opacity: 0;
+  transform: scale(.2);
+  transition: opacity 140ms, transform 200ms;
+}
+.cake-taper-smoke {
+  position: absolute;
+  width: 135%;
+  height: 37%;
+  bottom: 104%;
+  left: 28%;
+  opacity: 0;
+  border-left: .45cqw solid #e9e8de8c;
+  border-radius: 55% 0 0 80%;
+  filter: blur(.2cqw);
+  transform-origin: bottom;
+  animation: taper-smoke-rise 1.15s ease-out 1;
+}
+@keyframes taper-flame-move {
+  0% { transform: rotate(-5deg) scale(.95,1.04); }
+  42% { transform: rotate(5deg) scale(1.04,.96); }
+  72% { transform: rotate(1deg) scale(.97,1.02); }
+  100% { transform: rotate(-3deg) scale(1,.98); }
+}
+@keyframes taper-smoke-rise {
+  0% { opacity: 0; transform: scale(.3) rotate(-5deg); }
+  24% { opacity: .7; }
+  100% { opacity: 0; transform: translate(.7cqw,-5cqw) scale(1.5) rotate(17deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cake-portrait .cake-taper-flame, .cake-portrait .cake-taper-smoke { animation: none; }
+  .cake-portrait .cake-portrait-light, .cake-portrait[data-lit="false"] .cake-taper-flame { transition: none; }
+}

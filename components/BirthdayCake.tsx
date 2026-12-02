@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Mic, Sparkles } from "lucide-react";
+import CakeArt from "./CakeArt";
+import BirthdayFireworks from "./BirthdayFireworks";
 import "./birthday-cake.css";
 
 type Microphone = {
@@ -18,72 +20,6 @@ function releaseMicrophone(mic: Microphone) {
   if (mic.context.state !== "closed") void mic.context.close().catch(() => {});
 }
 
-const bursts = [
-  [0.5, 0.26, 0, 20],
-  [0.22, 0.37, 240, 337],
-  [0.78, 0.29, 420, 173],
-  [0.32, 0.63, 680, 31],
-  [0.66, 0.57, 840, 325],
-  [0.52, 0.39, 1100, 46],
-] as const;
-
-function drawFireworks(canvas: HTMLCanvasElement) {
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const sparkCount = 32;
-  const sparks = bursts.map(() =>
-    Array.from({ length: sparkCount }, (_, index) => ({
-      angle: (index / sparkCount) * Math.PI * 2 + Math.random() * 0.15,
-      speed: 0.5 + Math.random() * 0.5,
-      tone: Math.random() * 32 - 16,
-    })),
-  );
-  let frame = 0;
-  let width = 0;
-  let height = 0;
-  const start = performance.now();
-
-  function paint(now: number) {
-    if (!context) return;
-    if (width !== window.innerWidth || height !== window.innerHeight) {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      const scale = Math.min(window.devicePixelRatio || 1, 1.75);
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
-      context.setTransform(scale, 0, 0, scale, 0, 0);
-    }
-    const elapsed = now - start;
-    const radius = Math.min(Math.max(100, width * 0.28), 240);
-    context.clearRect(0, 0, width, height);
-    bursts.forEach(([x, y, delay, hue], index) => {
-      const age = reduced ? 0.46 : (elapsed - delay) / 1000;
-      if (age < 0 || age > 1.15) return;
-      const travel = radius * (1 - Math.exp(-age * 2.25));
-      const gravity = age * age * 40;
-      const opacity = Math.min(1, (1.2 - age) * 1.35);
-      for (const spark of sparks[index]) {
-        const dx = Math.cos(spark.angle) * spark.speed;
-        const dy = Math.sin(spark.angle) * spark.speed;
-        const px = width * x + dx * travel;
-        const py = height * y + dy * travel + gravity;
-        context.beginPath();
-        context.moveTo(px - dx * 11, py - dy * 11 - 2);
-        context.lineTo(px, py);
-        context.strokeStyle = `hsla(${hue + spark.tone}, 92%, 74%, ${opacity})`;
-        context.lineWidth = 1.55;
-        context.stroke();
-        context.fillStyle = `rgba(255, 249, 225, ${opacity})`;
-        context.fillRect(px - 1, py - 1, 2, 2);
-      }
-    });
-    if (!reduced && elapsed < 2290) frame = requestAnimationFrame(paint);
-  }
-  frame = requestAnimationFrame(paint);
-  return () => cancelAnimationFrame(frame);
-}
-
 export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boolean; onContinue: () => void }) {
   const [lit, setLit] = useState(true);
   const [fireworks, setFireworks] = useState(false);
@@ -91,7 +27,6 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
   const [hint, setHint] = useState("");
   const mic = useRef<Microphone | null>(null);
   const candleIsOut = useRef(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
 
   function stopListening() {
@@ -115,21 +50,8 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
   }, []);
 
   useEffect(() => {
-    if (!fireworks || !canvas.current) return;
-    const cancel = drawFireworks(canvas.current);
-    const timer = window.setTimeout(
-      () => setFireworks(false),
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 800 : 2350,
-    );
-    return () => {
-      cancel?.();
-      window.clearTimeout(timer);
-    };
-  }, [fireworks]);
-
-  useEffect(() => {
-    if (!lit) continueButton.current?.focus();
-  }, [lit]);
+    if (!lit && !fireworks) continueButton.current?.focus({ preventScroll: true });
+  }, [lit, fireworks]);
 
   function extinguish() {
     if (candleIsOut.current) return;
@@ -210,28 +132,9 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
     <section className="birthday-cake">
       <div className="birthday-cake-copy">
         <h3>{lit ? "闭上眼，许个愿" : cakeOnly ? "愿你的心愿成真" : "生日快乐，小宝"}</h3>
-        {lit ? <p>吹一口气，或轻点蜡烛。</p> : null}
+        {lit ? <p>吹灭蜡烛，送你一场烟花。</p> : null}
       </div>
-      <div className="birthday-cake-stage">
-        <button
-          className="birthday-cake-art"
-          type="button"
-          aria-label="轻点熄灭蜡烛"
-          disabled={!lit}
-          onClick={extinguish}
-        >
-          <span aria-hidden="true" className="birthday-cake-plate" />
-          <span aria-hidden="true" className="birthday-cake-tier birthday-cake-tier-base" />
-          <span aria-hidden="true" className="birthday-cake-tier birthday-cake-tier-top" />
-          <span aria-hidden="true" className="birthday-cake-candles">
-            {["left", "middle", "right"].map((position) => (
-              <span className="birthday-cake-candle" key={position}>
-                {lit ? <span className="birthday-cake-flame" /> : null}
-              </span>
-            ))}
-          </span>
-        </button>
-      </div>
+      <CakeArt lit={lit} onExtinguish={extinguish} />
       <div className="birthday-cake-actions">
         {lit ? (
           <button type="button" className="birthday-cake-cta" disabled={listening} onClick={listenForBlow}>
@@ -253,7 +156,7 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
         )}
         <p className="birthday-cake-hint" role="status">{hint}</p>
       </div>
-      {fireworks ? <canvas ref={canvas} className="birthday-fireworks" aria-hidden="true" /> : null}
+      {fireworks ? <BirthdayFireworks onFinish={() => setFireworks(false)} /> : null}
     </section>
   );
 }
