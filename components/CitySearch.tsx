@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { CityResult, CitySearchResponse } from "@/lib/city-search-types";
 import "./CitySearch.css";
 
@@ -22,6 +22,8 @@ export default function CitySearch({
   disabled = false,
 }: Props) {
   const id = useId();
+  const container = useRef<HTMLDivElement>(null);
+  const outsidePress = useRef(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [composing, setComposing] = useState(false);
@@ -35,6 +37,31 @@ export default function CitySearch({
   const show = open && !disabled && !composing && query.length > 0;
   const results = response?.query === query ? response : null;
   const cities = results?.cities || [];
+
+  // The results occupy space in the form. Keep them in place through a tap so
+  // controls below the list cannot move out from under the pointer mid-click.
+  useEffect(() => {
+    if (!open) return;
+    const isOutside = (target: EventTarget | null) =>
+      target instanceof Node && !container.current?.contains(target);
+    const pointerDown = (event: PointerEvent) => { outsidePress.current = isOutside(event.target); };
+    const click = (event: MouseEvent) => {
+      if (outsidePress.current && isOutside(event.target)) setOpen(false);
+      outsidePress.current = false;
+    };
+    const reset = () => { outsidePress.current = false; };
+    document.addEventListener("pointerdown", pointerDown, true);
+    document.addEventListener("click", click);
+    document.addEventListener("keydown", reset, true);
+    document.addEventListener("pointercancel", reset, true);
+    return () => {
+      reset();
+      document.removeEventListener("pointerdown", pointerDown, true);
+      document.removeEventListener("click", click);
+      document.removeEventListener("keydown", reset, true);
+      document.removeEventListener("pointercancel", reset, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!show) return;
@@ -85,8 +112,8 @@ export default function CitySearch({
   }
 
   return (
-    <div className="city-search" onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    <div ref={container} className="city-search" onBlur={(event) => {
+      if (!outsidePress.current && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
       <label htmlFor={id + "-input"}>{label}</label>
       <input id={id + "-input"} role="combobox" aria-autocomplete="list"
