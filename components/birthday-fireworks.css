@@ -43,7 +43,7 @@ dialog.birthday-night {
   gap: 10px;
   opacity: 0;
   font-family: "Birthday WenKai", "Kaiti SC", STKaiti, KaiTi, serif;
-  animation: birthday-night-roll 2.32s cubic-bezier(.28,.64,.44,1) var(--wish-delay) both;
+  animation: birthday-night-roll var(--wish-duration) cubic-bezier(.28,.64,.44,1) var(--wish-delay) both;
 }
 .birthday-night-wish strong {
   color: #ffebc6;
@@ -106,7 +106,7 @@ dialog.birthday-night {
   .birthday-night-wish {
     animation-name: birthday-night-dissolve;
     /* Keep the reading interval when the global reduced-motion rule shortens animations. */
-    animation-duration: 2.32s !important;
+    animation-duration: var(--wish-duration) !important;
   }
   @keyframes birthday-night-dissolve {
     0%, 100% { opacity: 0; }

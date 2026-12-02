@@ -50,6 +50,7 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
       stopListening();
+      cueBirthdayMusic("finish");
     };
   }, []);
 
@@ -60,6 +61,11 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
   function startFireworks() {
     cueBirthdayMusic("celebrate");
     setFireworks(true);
+  }
+
+  function finishFireworks() {
+    cueBirthdayMusic("finish");
+    setFireworks(false);
   }
 
   function extinguish() {
@@ -166,7 +172,7 @@ export default function BirthdayCake({ cakeOnly, onContinue }: { cakeOnly: boole
         )}
         <p className="birthday-cake-hint" role="status">{hint}</p>
       </div>
-      {fireworks ? <BirthdayFireworks onFinish={() => setFireworks(false)} /> : null}
+      {fireworks ? <BirthdayFireworks onFinish={finishFireworks} /> : null}
     </section>
   );
 }

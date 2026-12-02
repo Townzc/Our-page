@@ -1,19 +1,19 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
 import { AudioLines, Pause, Music2 } from "lucide-react";
+import { playBirthdaySong } from "../lib/birthday-song";
 
-type BirthdayCue = "prepare" | "celebrate" | "release";
+type BirthdayCue = "prepare" | "celebrate" | "release" | "finish";
 const birthdayCueEvent = "atlas-birthday-music";
 const muteKey = "atlas-music-muted";
 const normalVolume = 0.4;
 const narrationMix = 0.055 / normalVolume;
-const birthdayFadeSeconds = 3.2;
 
 export function cueBirthdayMusic(cue: BirthdayCue) {
   window.dispatchEvent(new CustomEvent(birthdayCueEvent, { detail: cue }));
 }
 
-// The site's original piano motif, shared by the header and birthday scene.
+// The site's regular background piano motif.
 const chords = [
   [50, 57, 61, 66],
   [47, 54, 59, 62],
@@ -29,22 +29,70 @@ const melody = [
 export default function Music() {
   const ctx = useRef<AudioContext | null>(null);
   const voiceMix = useRef<GainNode | null>(null);
-  const requested = useRef(false);
+  const backgroundMaster = useRef<GainNode | null>(null);
+  const backgroundRequested = useRef(false);
+  const celebrating = useRef(false);
+  const cancelSong = useRef<(() => void) | null>(null);
   const muted = useRef(false);
   const voiceActive = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const [on, setOn] = useState(false);
   const [error, setError] = useState("");
   function stop() {
+    celebrating.current = false;
+    cancelSong.current?.();
+    cancelSong.current = null;
+    backgroundMaster.current = null;
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
     if (ctx.current) void ctx.current.close().catch(() => {});
     ctx.current = null;
     voiceMix.current = null;
-    requested.current = false;
+    backgroundRequested.current = false;
   }
   function getContext() {
     return (ctx.current ??= new AudioContext());
+  }
+
+  function fadeBackground(level: number, seconds: number) {
+    const control = backgroundMaster.current?.gain;
+    const audio = ctx.current;
+    if (!audio || !control) return;
+    const now = audio.currentTime;
+    const currentLevel = control.value;
+    control.cancelScheduledValues(now);
+    control.setValueAtTime(currentLevel, now);
+    control.linearRampToValueAtTime(level, now + seconds);
+  }
+
+  function finishBirthday() {
+    if (!celebrating.current) return;
+    celebrating.current = false;
+    cancelSong.current?.();
+    cancelSong.current = null;
+    if (backgroundRequested.current) {
+      fadeBackground(normalVolume, 0.28);
+      if (ctx.current?.state === "suspended") void ctx.current.resume().catch(() => {});
+    } else {
+      stop();
+    }
+  }
+
+  async function startBirthday() {
+    if (celebrating.current) return;
+    celebrating.current = true;
+    let audio: AudioContext | undefined;
+    try {
+      audio = getContext();
+      if (audio.state !== "running") await audio.resume();
+      if (ctx.current !== audio || !celebrating.current || cancelSong.current) return;
+      cancelSong.current = playBirthdaySong(audio);
+      fadeBackground(0, 0.075);
+    } catch {
+      if (audio && audio !== ctx.current) return;
+      finishBirthday();
+      setError("音乐未能播放，点击重试");
+    }
   }
 
   useEffect(() => {
@@ -62,28 +110,38 @@ export default function Music() {
     }
     function onBirthday(event: Event) {
       const cue = (event as CustomEvent<BirthdayCue>).detail;
-      if (cue === "release") {
-        if (!requested.current) stop();
+      if (cue === "finish") {
+        finishBirthday();
+      } else if (cue === "release") {
+        if (!backgroundRequested.current && !celebrating.current) stop();
       } else if (!muted.current && cue === "prepare") {
         // Unlock on the microphone tap. The detected blow arrives outside a user gesture.
         try {
           void getContext().resume().catch(() => {});
         } catch { /* The cake is usable on devices without audio output. */ }
       } else if (!muted.current && cue === "celebrate") {
-        void play(true);
+        void startBirthday();
       }
     }
+    function onVisibility() {
+      const audio = ctx.current;
+      if (!celebrating.current || !audio) return;
+      // Freeze the audio clock as the fireworks pause; scheduled notes keep their places.
+      void (document.hidden ? audio.suspend() : audio.resume()).catch(() => {});
+    }
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("atlas-voice", onVoice);
     window.addEventListener(birthdayCueEvent, onBirthday);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("atlas-voice", onVoice);
       window.removeEventListener(birthdayCueEvent, onBirthday);
       stop();
     };
   }, []);
 
-  async function play(fadeIn: boolean) {
-    requested.current = true;
+  async function playBackground() {
+    backgroundRequested.current = true;
     setError("");
     let attempted: AudioContext | undefined;
     try {
@@ -92,9 +150,8 @@ export default function Music() {
       if (audio.state !== "running") await audio.resume();
       if (ctx.current !== audio || timer.current !== null) return;
       const master = audio.createGain();
-      const now = audio.currentTime;
-      master.gain.setValueAtTime(fadeIn ? 0 : normalVolume, now);
-      if (fadeIn) master.gain.linearRampToValueAtTime(normalVolume, now + birthdayFadeSeconds);
+      backgroundMaster.current = master;
+      master.gain.setValueAtTime(celebrating.current ? 0 : normalVolume, audio.currentTime);
       master.connect(audio.destination);
       const mix = audio.createGain();
       mix.gain.value = voiceActive.current ? narrationMix : 1;
@@ -143,7 +200,7 @@ export default function Music() {
     }
   }
   function toggle() {
-    muted.current = requested.current;
+    muted.current = backgroundRequested.current;
     try {
       sessionStorage.setItem(muteKey, String(muted.current));
     } catch { /* Keep the preference in memory for this visit. */ }
@@ -151,7 +208,7 @@ export default function Music() {
       stop();
       setOn(false);
     } else {
-      void play(false);
+      void playBackground();
     }
   }
 

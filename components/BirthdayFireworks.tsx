@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Sparkles, X } from "lucide-react";
+import { birthdayShowSeconds } from "../lib/birthday-song";
 import "./birthday-fireworks.css";
 
-const showSeconds = 10.8;
 const tau = Math.PI * 2;
 const between = (low: number, high: number) => low + Math.random() * (high - low);
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -16,6 +16,7 @@ const blessings = [
   ["愿你心想事成", "想做的事，就慢慢去试吧。"],
   ["岁岁都爱你", "下一个生日，也想陪你许愿。"],
 ];
+const wishInterval = birthdayShowSeconds / blessings.length;
 
 const palettes = [
   ["#e7a45d", "#ffe2a0", "#fff2cf"],
@@ -225,7 +226,7 @@ export default function BirthdayFireworks({ onFinish }: { onFinish: () => void }
     function paint(now: number) {
       elapsed += Math.max(0, now - previous) / 1000;
       previous = now;
-      if (elapsed >= showSeconds) {
+      if (elapsed >= birthdayShowSeconds) {
         latestFinish.current();
         return;
       }
@@ -233,7 +234,7 @@ export default function BirthdayFireworks({ onFinish }: { onFinish: () => void }
         sky.draw(elapsed, reduced.matches);
         lastDraw = elapsed;
       }
-      if (elapsed >= showSeconds - .55) stage!.dataset.leaving = "true";
+      if (elapsed >= birthdayShowSeconds - .55) stage!.dataset.leaving = "true";
       frame = requestAnimationFrame(paint);
     }
     function visibility() {
@@ -266,9 +267,10 @@ export default function BirthdayFireworks({ onFinish }: { onFinish: () => void }
       <span id="birthday-night-description" className="birthday-night-sr">
         {blessings.map(([title, line]) => title + "。" + line).join(" ")}
       </span>
-      <div className="birthday-night-wishes" aria-hidden="true">
+      <div className="birthday-night-wishes" aria-hidden="true"
+        style={{ "--wish-duration": (wishInterval + .25) + "s" } as CSSProperties}>
         {blessings.map(([title, line], i) => (
-          <div className="birthday-night-wish" key={title} style={{ "--wish-delay": (i * 2.05 - .22) + "s" } as CSSProperties}>
+          <div className="birthday-night-wish" key={title} style={{ "--wish-delay": (i * wishInterval - .22) + "s" } as CSSProperties}>
             <strong>{title}</strong><span>{line}</span>
           </div>
         ))}
