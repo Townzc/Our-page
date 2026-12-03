@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Music2, Pause, Play, Upload } from "lucide-react";
+import { Music2, Pause, Play } from "lucide-react";
 import SoundtrackImport from "./SoundtrackImport";
 
 const audioUrl = "/api/soundtrack/audio";
+const castRecording = "https://audiomack.com/embed/song/lin-manuel-miranda/helpless-3628523";
 
 export default function DailyTrackPlayer({
   canImport, interrupted, onRequestPlay,
@@ -12,10 +13,8 @@ export default function DailyTrackPlayer({
   const audio = useRef<HTMLAudioElement>(null);
   const wanted = useRef(false);
   const playAttempt = useRef(0);
-  const offerImportIfMissing = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const statusVersion = useRef(0);
 
@@ -23,16 +22,13 @@ export default function DailyTrackPlayer({
     const version = ++statusVersion.current;
     try {
       const response = await fetch("/api/soundtrack", { cache: "no-store" });
-      if (!response.ok) return;
-      const status = await response.json();
-      if (version !== statusVersion.current || typeof status.available !== "boolean") return;
-      setAvailable(status.available);
-      if (status.available) setSetupOpen(false);
-      else if (offerImportIfMissing.current) {
-        offerImportIfMissing.current = false;
-        setSetupOpen(true);
-      }
-    } catch { /* Playback can be tried directly when the status request fails. */ }
+      const status = response.ok ? await response.json() : null;
+      if (version !== statusVersion.current) return;
+      if (typeof status?.available === "boolean") setAvailable(status.available);
+      else setAvailable(previous => previous ?? false);
+    } catch {
+      if (version === statusVersion.current) setAvailable(previous => previous ?? false);
+    }
   }, []);
 
   useEffect(() => {
@@ -73,23 +69,16 @@ export default function DailyTrackPlayer({
     }
   }, [interrupted, start]);
 
-  const needsImport = available === false && canImport;
-  const label = needsImport ? "导入 Helpless" : available === false ? "配乐待导入" : playing ? "暂停 Helpless" : "播放 Helpless";
+  const label = playing ? "暂停 Helpless" : "播放 Helpless";
 
   function toggle() {
-    if (needsImport) {
-      setSetupOpen(!setupOpen);
-      return;
-    }
     if (interrupted) return;
     if (wanted.current) {
       wanted.current = false;
-      offerImportIfMissing.current = false;
       ++playAttempt.current;
       audio.current?.pause();
       setPlaying(false);
     } else {
-      offerImportIfMissing.current = canImport && available === null;
       onRequestPlay();
       start();
     }
@@ -97,19 +86,27 @@ export default function DailyTrackPlayer({
 
   return (
     <>
-      <button type="button" className="music-toggle" onClick={toggle}
-        aria-label={label} title={label} disabled={interrupted}
-        aria-pressed={needsImport ? undefined : playing}
-        aria-expanded={needsImport ? setupOpen : undefined}>
-        <Music2 size={16} aria-hidden="true" />
-        <span>{needsImport ? "导入 Helpless" : available === false ? "配乐待导入" : "Helpless"}</span>
-        {needsImport ? <Upload size={13} /> : playing ? <Pause size={13} /> : <Play size={13} />}
-      </button>
+      {available ? (
+        <button type="button" className="music-toggle" onClick={toggle}
+          aria-label={label} title={label} disabled={interrupted} aria-pressed={playing}>
+          <Music2 size={16} aria-hidden="true" />
+          <span>Helpless</span>
+          {playing ? <Pause size={13} /> : <Play size={13} />}
+        </button>
+      ) : (
+        <div className="cast-recording-player">
+          {available === null ? <span role="status">配乐加载中…</span> : interrupted ? (
+            <span className="cast-recording-interrupted">Helpless · 已暂停</span>
+          ) : (
+            <iframe title="Helpless · Audiomack 官方音频播放器" src={castRecording}
+              width="100%" height="252" allow="autoplay; encrypted-media" />
+          )}
+        </div>
+      )}
       <audio ref={audio} hidden preload="none" loop src={audioUrl}
         onPlaying={() => {
           if (interrupted || !wanted.current) { audio.current?.pause(); return; }
           ++statusVersion.current;
-          offerImportIfMissing.current = false;
           setAvailable(true);
           setPlaying(true);
           setNotice("");
@@ -129,21 +126,17 @@ export default function DailyTrackPlayer({
           }
         }}
       />
-      {needsImport && setupOpen && (
-        <div className="soundtrack-setup">
+      {canImport && available === false && (
+        <details className="soundtrack-setup soundtrack-options">
+          <summary>使用自己的音频</summary>
           <SoundtrackImport onImported={() => {
             ++statusVersion.current;
-            setSetupOpen(false);
             setAvailable(true);
             setNotice("");
           }} />
-        </div>
+        </details>
       )}
-      {notice && !needsImport && (
-        <p className="soundtrack-notice" role="status">
-          {available === false ? "《Helpless》的音频还在等导入。" : notice}
-        </p>
-      )}
+      {notice && available && <p className="soundtrack-notice" role="status">{notice}</p>}
     </>
   );
 }
