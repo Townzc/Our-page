@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Music2, Pause, Play } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Pause, Play, X } from "lucide-react";
 import SoundtrackImport from "./SoundtrackImport";
 
 const audioUrl = "/api/soundtrack/audio";
@@ -10,6 +10,11 @@ const castRecording = "https://audiomack.com/embed/song/lin-manuel-miranda/helpl
 export default function DailyTrackPlayer({
   canImport, interrupted, onRequestPlay,
 }: { canImport: boolean; interrupted: boolean; onRequestPlay: () => void }) {
+  const control = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popoverId = useId();
+  // Keep the loaded audio card alive when folded so the song keeps playing.
+  const [panel, setPanel] = useState<"unused" | "open" | "closed">("unused");
   const audio = useRef<HTMLAudioElement>(null);
   const wanted = useRef(false);
   const playAttempt = useRef(0);
@@ -64,12 +69,34 @@ export default function DailyTrackPlayer({
     if (interrupted) {
       ++playAttempt.current;
       audio.current?.pause();
+      setPanel(previous => previous === "open" ? "closed" : previous);
     } else if (wanted.current) {
       start();
     }
   }, [interrupted, start]);
 
-  const label = playing ? "暂停 Helpless" : "播放 Helpless";
+  const panelOpen = !available && !interrupted && panel === "open";
+  useEffect(() => {
+    if (!panelOpen) return;
+    function onPointer(event: PointerEvent) {
+      if (event.target instanceof Node && !control.current?.contains(event.target)) setPanel("closed");
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setPanel("closed");
+      trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [panelOpen]);
+
+  const label = available
+    ? (playing ? "暂停 Helpless" : "播放 Helpless")
+    : (panelOpen ? "收起《Helpless》播放器" : "展开《Helpless》播放器");
 
   function toggle() {
     if (interrupted) return;
@@ -85,21 +112,40 @@ export default function DailyTrackPlayer({
   }
 
   return (
-    <>
-      {available ? (
-        <button type="button" className="music-toggle" onClick={toggle}
-          aria-label={label} title={label} disabled={interrupted} aria-pressed={playing}>
-          <Music2 size={16} aria-hidden="true" />
-          <span>Helpless</span>
-          {playing ? <Pause size={13} /> : <Play size={13} />}
-        </button>
-      ) : (
-        <div className="cast-recording-player">
-          {available === null ? <span role="status">配乐加载中…</span> : interrupted ? (
-            <span className="cast-recording-interrupted">Helpless · 已暂停</span>
-          ) : (
-            <iframe title="Helpless · Audiomack 官方音频播放器" src={castRecording}
-              width="100%" height="252" allow="autoplay; encrypted-media" />
+    <div className="soundtrack-control" ref={control}>
+      <button type="button" ref={trigger} className="music-toggle"
+        onClick={available ? toggle : () => setPanel(panelOpen ? "closed" : "open")}
+        aria-label={label} title={label} disabled={interrupted}
+        aria-pressed={available ? playing : undefined}
+        aria-expanded={available ? undefined : panelOpen}
+        aria-controls={available ? undefined : popoverId}>
+        {panelOpen ? <X size={16} aria-hidden="true" />
+          : available && playing ? <Pause size={16} aria-hidden="true" />
+          : <Play size={16} aria-hidden="true" />}
+      </button>
+      {!available && (
+        <div id={popoverId} className="soundtrack-popover" hidden={!panelOpen}>
+          {panel !== "unused" && (
+            <>
+              <div className="cast-recording-player">
+                {available === null ? <span role="status">配乐加载中…</span> : !interrupted && (
+                  <iframe title="Helpless · Audiomack 官方音频播放器" src={castRecording}
+                    width="100%" height="252" allow="autoplay; encrypted-media" />
+                )}
+              </div>
+              {canImport && available === false && (
+                <details className="soundtrack-setup soundtrack-options">
+                  <summary>使用自己的音频</summary>
+                  <SoundtrackImport onImported={() => {
+                    ++statusVersion.current;
+                    setAvailable(true);
+                    setNotice("");
+                    setPanel("unused");
+                    trigger.current?.focus();
+                  }} />
+                </details>
+              )}
+            </>
           )}
         </div>
       )}
@@ -126,17 +172,7 @@ export default function DailyTrackPlayer({
           }
         }}
       />
-      {canImport && available === false && (
-        <details className="soundtrack-setup soundtrack-options">
-          <summary>使用自己的音频</summary>
-          <SoundtrackImport onImported={() => {
-            ++statusVersion.current;
-            setAvailable(true);
-            setNotice("");
-          }} />
-        </details>
-      )}
       {notice && available && <p className="soundtrack-notice" role="status">{notice}</p>}
-    </>
+    </div>
   );
 }
