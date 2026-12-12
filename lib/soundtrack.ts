@@ -42,10 +42,15 @@ async function currentTrack() {
   return value === null ? null : trackFromId(value);
 }
 
+// Only called after member authentication, both in the page and the status route.
+export async function hasSoundtrack() {
+  return Boolean(await currentTrack());
+}
+
 export async function soundtrackStatus() {
   const member = await requireMember();
   return {
-    available: Boolean(await currentTrack()),
+    available: await hasSoundtrack(),
     canUpload: member === "a",
   };
 }

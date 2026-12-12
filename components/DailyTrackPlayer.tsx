@@ -8,8 +8,13 @@ const audioUrl = "/api/soundtrack/audio";
 const castRecording = "https://audiomack.com/embed/song/lin-manuel-miranda/helpless-3628523";
 
 export default function DailyTrackPlayer({
-  canImport, interrupted, onRequestPlay,
-}: { canImport: boolean; interrupted: boolean; onRequestPlay: () => void }) {
+  canImport, interrupted, onRequestPlay, initialSoundtrack,
+}: {
+  canImport: boolean;
+  interrupted: boolean;
+  onRequestPlay: () => void;
+  initialSoundtrack: boolean | null;
+}) {
   const control = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
@@ -19,7 +24,8 @@ export default function DailyTrackPlayer({
   const wanted = useRef(false);
   const playAttempt = useRef(0);
   const [playing, setPlaying] = useState(false);
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [available, setAvailable] = useState(initialSoundtrack);
+  const firstTapHandled = useRef(false);
   const [notice, setNotice] = useState("");
   const statusVersion = useRef(0);
 
@@ -37,7 +43,7 @@ export default function DailyTrackPlayer({
   }, []);
 
   useEffect(() => {
-    void checkFile();
+    if (initialSoundtrack === null) void checkFile();
     function checkOnReturn() {
       if (!document.hidden) void checkFile();
     }
@@ -46,7 +52,7 @@ export default function DailyTrackPlayer({
       ++statusVersion.current;
       document.removeEventListener("visibilitychange", checkOnReturn);
     };
-  }, [checkFile]);
+  }, [checkFile, initialSoundtrack]);
 
   const start = useCallback(() => {
     const media = audio.current;
@@ -64,6 +70,26 @@ export default function DailyTrackPlayer({
       void checkFile();
     });
   }, [checkFile]);
+
+  useEffect(() => {
+    if (!available || firstTapHandled.current) return;
+    function onFirstTap(event: MouseEvent) {
+      if (!event.isTrusted || event.button !== 0 || document.hidden) return;
+      firstTapHandled.current = true;
+      document.removeEventListener("click", onFirstTap, true);
+      // The player has its own toggle. Never talk over a voice letter or a wish.
+      const target = event.target;
+      if (interrupted || wanted.current || !(target instanceof Element) ||
+          control.current?.contains(target) ||
+          target.closest("audio, video, input, textarea, select, .mail-reader, .birthday-cake, .daily-cake-entry, .holiday-link")) return;
+      try {
+        if (sessionStorage.getItem("atlas-music-muted") === "true") return;
+      } catch { /* Storage may be unavailable. */ }
+      start();
+    }
+    document.addEventListener("click", onFirstTap, true);
+    return () => document.removeEventListener("click", onFirstTap, true);
+  }, [available, interrupted, start]);
 
   useLayoutEffect(() => {
     if (interrupted) {
@@ -100,6 +126,7 @@ export default function DailyTrackPlayer({
 
   function toggle() {
     if (interrupted) return;
+    firstTapHandled.current = true;
     if (wanted.current) {
       wanted.current = false;
       ++playAttempt.current;

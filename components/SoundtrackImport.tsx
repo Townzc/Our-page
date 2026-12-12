@@ -83,7 +83,7 @@ export default function SoundtrackImport({ onImported }: { onImported: () => voi
 
   return (
     <div className="soundtrack-import">
-      <p>选一次《Helpless》的完整音频，你们就都能在顶部点播。</p>
+      <p>导入可用的《Helpless》音频后，进入网站轻点页面就能听，顶部按钮可暂停。</p>
       <label className="soundtrack-import-file" aria-busy={stage !== "idle"}>
         <Upload size={15} aria-hidden="true" /> 选择 MP3 或 M4A
         <input type="file" aria-label="选择 MP3 或 M4A" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" disabled={stage !== "idle"}

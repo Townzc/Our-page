@@ -12,7 +12,9 @@ export function cueBirthdayMusic(cue: BirthdayCue) {
   window.dispatchEvent(new CustomEvent(birthdayCueEvent, { detail: cue }));
 }
 
-export default function Music({ canImport }: { canImport: boolean }) {
+export default function Music({
+  canImport, initialSoundtrack,
+}: { canImport: boolean; initialSoundtrack: boolean | null }) {
   const [voiceActive, setVoiceActive] = useState(false);
   const [birthdayActive, setBirthdayActive] = useState(false);
   const interrupted = voiceActive || birthdayActive;
@@ -82,6 +84,7 @@ export default function Music({ canImport }: { canImport: boolean }) {
       onRequestPlay={() => {
         try { sessionStorage.removeItem(muteKey); } catch { /* Storage is optional. */ }
       }}
+      initialSoundtrack={initialSoundtrack}
       canImport={canImport}
     />
   );

@@ -65,10 +65,12 @@ function readLocation() {
 
 export default function Home({
   initialCatalog,
+  initialSoundtrack,
   journal,
   member,
 }: {
   initialCatalog: AtlasCatalog;
+  initialSoundtrack: boolean | null;
   journal: Journal;
   member: Member;
 }) {
@@ -263,7 +265,7 @@ export default function Home({
               </a>
             ))}
           </nav>
-          <Music canImport={member === "a"} />
+          <Music canImport={member === "a"} initialSoundtrack={initialSoundtrack} />
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
