@@ -20,6 +20,7 @@ import type { Member } from "@/lib/local";
 import Mark from "./AtlasMark";
 import TwoClocks from "./TwoClocks";
 import AtlasMap from "./AtlasMap";
+import DuoEntry from "./duo/Entry";
 import DatePlay from "./DatePlay";
 import { CityDateShelf, CityDateDialog } from "./CityDates";
 import { LifeCards } from "./Daily";
@@ -27,6 +28,7 @@ import Gift from "./Gift";
 import MemoryShelf from "./MemoryShelf";
 import Music from "./Music";
 import "./overview.css";
+const Duo = dynamic(() => import("./duo/Duo"));
 const Album = dynamic(() => import("./Album"));
 const Trips = dynamic(() => import("./Trips"));
 const Letters = dynamic(() => import("./Letters"));
@@ -58,6 +60,7 @@ function readLocation() {
   }
   let panel = "";
   if (name === "wheel") panel = "wheel";
+  else if (tab === "today" && kind === "duo") panel = "duo";
   else if (tab === "today" && kind === "cake") panel = "gift";
   else if (tab === "atlas" && kind === "wishes") panel = "wishes";
   return { tab, section, panel };
@@ -200,7 +203,7 @@ export default function Home({
   function changePanel(next: string) {
     if (!next && window.location.hash === "#atlas/wishes")
       window.history.replaceState(window.history.state, "", "#atlas");
-    if (!next && window.location.hash === "#wheel")
+    if (!next && ["#wheel", "#today/duo"].includes(window.location.hash))
       window.history.replaceState(window.history.state, "", "#today");
     setPanel(next);
   }
@@ -364,15 +367,18 @@ export default function Home({
               <TwoClocks />
             </div>
             {tab === "today" && (
-              <a
-                className="daily-cake-entry"
-                href="#today/cake"
-                onClick={() => { cakeFromDaily.current = true; }}
-              >
-                <Cake size={29} strokeWidth={1.35} aria-hidden="true" />
-                <span><strong>生日蛋糕</strong><small>吹灭蜡烛，看一场全屏烟花</small></span>
-                <ArrowRight size={19} aria-hidden="true" />
-              </a>
+              <div className="daily-pair">
+                <DuoEntry />
+                <a
+                  className="daily-cake-entry"
+                  href="#today/cake"
+                  onClick={() => { cakeFromDaily.current = true; }}
+                >
+                  <Cake size={29} strokeWidth={1.35} aria-hidden="true" />
+                  <span><strong>生日蛋糕</strong><small>吹灭蜡烛，看一场全屏烟花</small></span>
+                  <ArrowRight size={19} aria-hidden="true" />
+                </a>
+              </div>
             )}
             <CityDateShelf
               dates={dates}
@@ -417,6 +423,7 @@ export default function Home({
           我们的地图 <ArrowUpRight size={13} />
         </button>
       </footer>
+      {panel === "duo" && <Duo member={member} onClose={() => changePanel("")} />}
       {panel === "gift" && (
         <Gift
           albums={memories}
