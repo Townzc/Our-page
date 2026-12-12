@@ -125,19 +125,35 @@ const raised = [
   pixels([".##.", "#sh#", "#ss#", "#ff#", "#in#", "#in#", ".##."]),
 ];
 
+// All battle poses pivot around the same feet, including while carrying a partner.
+type Motion = "wind" | "cast" | "recover" | "dash" | "hurt" | "down" | "help";
+const reach = [
+  pixels([".......##.", "......#hs#", "..#####ss#", ".#shhhss#", "#asssaa#.", ".######.."]),
+  pixels([".......##.", "......#hs#", "..####fss#", ".#iinnfp#", "#innnnf#.", ".######.."]),
+];
+const kneel = [
+  pixels([".#########", "#inn##nnnv#", "#nnn#in#www#", "####.######"]),
+  pixels([".#########", "#ass##assv#", "#sff#ss#wpw#", "####.######"]),
+];
+
 export function drawSprite(
   ctx: CanvasRenderingContext2D, who: 0 | 1, x: number, y: number,
-  facing: -1 | 1, action: Pose, time: number, ouch = false,
+  facing: -1 | 1, action: Pose, time: number, ouch = false, motion?: Motion,
 ) {
   const girl = who === 1;
-  const walk = action === "walk";
+  const down = motion === "down", help = motion === "help", dash = motion === "dash";
+  const start = motion === "wind", hit = motion === "cast", follow = motion === "recover";
+  const hurt = motion === "hurt";
+  const walk = action === "walk" && !motion;
   const cheer = action === "cheer";
   const rise = action === "rise";
   const fall = action === "fall";
   const stride = walk ? Math.round(Math.sin(time * 17) * 3) : 0;
   const breath = Math.sin(time * 3.6 + who * 1.4);
-  const bob = walk ? -Number(Math.abs(stride) > 1) : cheer ? -Number(Math.sin(time * 14) > 0) : 0;
-  const head = bob + (action === "idle" && breath < -.4 ? 1 : 0);
+  const bounce = walk ? -Number(Math.abs(stride) > 1) : cheer ? -Number(Math.sin(time * 14) > 0) : 0;
+  const bob = down ? 4 : help ? 2 : dash || start ? 1 : hurt ? -1 : bounce;
+  const head = bob + (down ? 3 : help || dash || (action === "idle" && !motion && breath < -.4) ? 1 : 0);
+  const lean = dash ? 4 : help ? 2 : hit || hurt ? -2 : start || down ? -1 : 0;
   const spread = walk ? 0 : 2;
   const step = walk ? Math.round(stride * 1.5) : rise ? 2 : fall ? 3 : 0;
   const wink = (time + who * 1.2) % 3.6 > 3.47;
@@ -146,27 +162,37 @@ export function drawSprite(
   ctx.translate(Math.round(x), Math.round(y) - 32);
   ctx.scale(facing, 1);
   ctx.translate(-11, 0);
-  if (girl) locks(ctx, 1, head + (fall ? 15 : 17), walk ? bob - 1 : fall ? -2 : 0);
-  legs[who](ctx, 9 + spread, 25 - (rise ? 3 : Math.max(0, -stride)), step);
-  legs[who](ctx, 9 - spread, 25 - (fall ? 2 : Math.max(0, stride)), -step);
-  if (!cheer) arms[who](ctx, 15, 19 + bob, fall ? 4 : rise ? 3 : -stride);
-  tops[who](ctx, 7, 17 + bob);
-  if (!cheer && !fall) arms[who](ctx, 5, 19 + bob, rise ? -4 : stride);
+  if (girl) locks(ctx, 1 + lean, head + (fall || down || dash ? 15 : 17), dash ? -5 : walk ? bob - 1 : fall ? -2 : 0);
+  if (down || help) kneel[who](ctx, 6, 28);
+  else {
+    legs[who](ctx, 9 + spread, 25 - (rise && !dash ? 3 : Math.max(0, -stride)), dash ? 3 : step);
+    legs[who](ctx, 9 - spread, 25 - (dash || fall ? 2 : Math.max(0, stride)), dash ? -5 : -step);
+  }
+  if (!cheer && !hit && !help && !follow)
+    arms[who](ctx, 15, 19 + bob, dash ? -6 : start ? -4 : fall ? 4 : rise ? 3 : -stride);
+  tops[who](ctx, 7 + Math.sign(lean), 17 + bob);
+  if (!cheer && (!fall || motion) && !hurt)
+    arms[who](ctx, 5 + Math.sign(lean), 19 + bob, dash ? -7 : start ? 4 : hit || rise ? -4 : stride);
+  ctx.save();
+  ctx.translate(lean,0);
   heads[who](ctx, 0, head - (girl ? 0 : 1));
-  if (ouch) {
+  if (ouch || hurt || down) {
     squint(ctx, 8, head + 10);
     ctx.fillStyle = "#a04756";
     ctx.fillRect(12, head + 15, 3, 2);
   } else if (cheer) smile(ctx, 8, head + 10);
-  else if (wink) blink(ctx, 9, head + 12);
+  else if (wink && !motion) blink(ctx, 9, head + 12);
   else if (girl) pupils(ctx, 9, head + 10);
   else eyes(ctx, 9, head + 10);
   if (girl) {
     glasses(ctx, 6, head + 8);
     bow(ctx, 1, head + 6);
   }
+  ctx.restore();
+  if (hit || help || follow) reach[who](ctx, hit ? 14 : 13, help ? 21 : follow ? 18 : 15, help ? -2 : 0);
+  if (start) raised[who](ctx, 11, 18, 3);
   if (cheer) raised[who](ctx, 19, 15 + bob, -4);
-  if (cheer || fall) raised[who](ctx, 1, 15 + bob, 4);
+  if (cheer || hurt || (fall && !motion)) raised[who](ctx, 1, 15 + bob, 4);
   ctx.restore();
 }
 

@@ -1,17 +1,19 @@
 import type { Pickup, Section, Stage, Storm, Tile } from "./routes";
+import type { CombatCue } from "./battle";
 
 export type Side = 0 | 1;
-export type Input = { left: boolean; right: boolean; jump: boolean; down: boolean };
+export type Input = { left: boolean; right: boolean; jump: boolean; down: boolean; dash?:boolean };
 export const blankInput = (): Input => ({ left: false, right: false, jump: false, down: false });
 export type Sound = Pickup | "jump" | "double" | "triple" | "spring" | "land" |
   "water" | "bubble" | "storm" | "lamp" | "switch" | "unlock" | "start" | "checkpoint" | "win" |
-  "ouch1" | "ouch2";
-export type Effect = (sound: Sound, x: number, y: number) => void;
+  "ouch1" | "ouch2" | "dash" | CombatCue;
+export type Effect = (sound: Sound, x: number, y: number, value?: number) => void;
 
 export const gear = { blue: 1, pink: 2, wing: 4, magnet: 8, shield: 16 };
 export const count = (bits: number) => bits.toString(2).replaceAll("0", "").length;
 export const closed = 0, pressed = 1, locked = 3;
 export const headHeight = 32, headRadius = 10;
+export const dashCooldown=1.55;
 
 // All times are in seconds. Physics and painting use the same moving geometry.
 export function surface(t: Tile, time: number) {
@@ -35,16 +37,19 @@ function spawn(section: Section, side: Side, at = 0) {
     // Horizontal offset on the other player's head. Zero is a centred landing.
     onHead: null as number | null, groundedFor: 0, ouch: 0,
     lamp: at, safe: at, respawn: 0, immune: 0, shieldUsed: false, trail: 0,
+    dash:0, dashReady:0, dashHeld:false, dashBuffer:0,
   };
 }
 export type Player = ReturnType<typeof spawn>;
 
-export function newWorld(stage: Stage, leg = 0, stamps = 0, elapsed = 0) {
-  const section = stage.sections[leg];
+export function newWorld(stage: Stage, leg = 0, stamps = 0, elapsed = 0, arena = false, badges=0) {
+  const section = arena ? stage.arena : stage.sections[leg];
+  const players = [spawn(section, 0), spawn(section, 1)];
+  if (arena) { players[0].x=55; players[1].x=107 }
   return {
-    level: stage.id, leg, section,
-    players: [spawn(section, 0), spawn(section, 1)], time: 0, elapsed,
-    hearts: 0, lights: section.rule === "path" ? locked : closed, items: 0, stamps,
+    level: stage.id, leg, section, arena, players, time: 0, elapsed,
+    hearts: 0, lights: section.rule === "path" ? locked : closed, stamps, badges,
+    items:arena && count(badges)>=2 ? gear.shield : 0,
     charge: 0, together: 0,
   };
 }
@@ -96,6 +101,11 @@ function pickup(w: World, p: Player, side: Side, tile: Tile, item: Pickup, effec
 function miss(w: World, p: Player, side: Side, effect: Effect, storm: boolean) {
   const bubble = shielded(w,p);
   effect(bubble ? "bubble" : storm ? "storm" : "water", p.x, Math.min(259, p.y - 12));
+  respawn(w,side,bubble);
+}
+
+export function respawn(w:World,side:Side,bubble=false) {
+  const p=w.players[side];
   const { lamp, safe, shieldUsed, jumpHeld, downHeld } = p;
   Object.assign(p, spawn(w.section, side, bubble ? safe : lamp), {
     lamp, shieldUsed: shieldUsed || bubble, jumpHeld, downHeld,
@@ -114,6 +124,8 @@ function move(w: World, side: Side, input: Input, dt: number, effect: Effect, la
   if (p.respawn > 0) {
     p.respawn = Math.max(0, p.respawn - dt);
     p.jumpHeld = input.jump;
+    p.dashHeld=!!input.dash;
+    p.dashBuffer=0;
     return;
   }
   p.trail = Math.max(0,p.trail-dt);
@@ -126,7 +138,19 @@ function move(w: World, side: Side, input: Input, dt: number, effect: Effect, la
     solid(s.tiles[base.floor], w.time, w.lights);
   if (!canStand) p.onHead = null;
   const direction = Number(input.right) - Number(input.left);
-  if (direction) p.face = direction > 0 ? 1 : -1;
+  p.dashReady=Math.max(0,p.dashReady-dt);
+  p.dash=Math.max(0,p.dash-dt);
+  if (direction && !p.dash) p.face = direction > 0 ? 1 : -1;
+  if (input.dash && !p.dashHeld) p.dashBuffer=.1;
+  p.dashHeld=!!input.dash;
+  if (p.dashBuffer>0 && !p.dashReady){
+    p.dash=.15;
+    p.dashReady=dashCooldown;
+    p.immune=Math.max(p.immune,.245);
+    p.dashBuffer=0;
+    effect("dash",p.x,p.y-16,side);
+  }
+  p.dashBuffer=Math.max(0,p.dashBuffer-dt);
   const accel = dt * (p.floor >= 0 || p.onHead !== null ? 1550 : 1050);
   p.vx += Math.max(-accel, Math.min(accel, direction * 138 - p.vx));
 
@@ -142,7 +166,7 @@ function move(w: World, side: Side, input: Input, dt: number, effect: Effect, la
     }
     p.grace = .096;
     p.jumps = 0;
-    if (input.down && !p.downHeld && (p.onHead !== null || (p.floor > 0 && p.floor !== s.tiles.length-1))) {
+    if (input.down && !p.downHeld && (p.onHead !== null || (p.floor > 0 && (w.arena || p.floor !== s.tiles.length-1)))) {
       p.drop = p.floor;
       p.floor = -1;
       p.onHead = null;
@@ -172,7 +196,9 @@ function move(w: World, side: Side, input: Input, dt: number, effect: Effect, la
   } else p.buffer = Math.max(0, p.buffer - dt);
 
   const limit = w.lights === closed && p.x < s.barrier ? s.barrier-10 : s.width-11;
-  p.x = Math.min(limit, Math.max(11, p.x + p.vx * dt));
+  // Keep a burst on the same ledge / gate / pickup collision path as walking.
+  const speed=p.dash ? 356*p.face : p.vx;
+  p.x = Math.min(limit, Math.max(11, p.x + speed * dt));
   const before = p.y;
   p.vy += 660 * dt;
   p.y += p.vy * dt;
@@ -269,7 +295,7 @@ export function step(w: World, inputs: Input[], dt: number, effect: Effect, mine
     move(w,first,inputs[first],dt,effect,launch);
     move(w,second,inputs[second],dt,effect,launch);
   }
-  if (mine === 1) return false;
+  if (mine === 1 || w.arena) return false;
   mechanism(w,dt,effect);
   w.together = ready(w) && w.players.every(p=>arrived(w,p)) ? w.together + dt : 0;
   return w.together >= .46;

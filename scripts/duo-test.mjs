@@ -305,3 +305,35 @@ test("一起跳和按住下落都不误踩，叠着到达信封也能过关",()=
   runTicks(w,58);
   assert.ok(w.together>=.46);
 });
+
+test("冲刺按一下只触发一次，冷却后需要松开重按，不能穿过未开的双人门",()=>{
+  const w=newWorld(stages[0],2,0,0,true);
+  const p=w.players[0], initial=p.x;
+  const inputs=idle(), sounds=[];
+  const move=n=>{for(let i=0;i<n;i++)step(w,inputs,tick,c=>sounds.push(c))};
+  inputs[0].dash=true;
+  move(1);
+  assert.ok(p.immune>p.dash && p.dash>0);
+  move(230);
+  assert.equal(p.dashReady,0);
+  assert.ok(p.x-initial>=50 && p.x-initial<60);
+  assert.equal(sounds.filter(s=>s==="dash").length,1);
+  inputs[0].dash=false;move(1);
+  inputs[0].dash=true;move(1);
+  assert.equal(sounds.filter(s=>s==="dash").length,2);
+  const gate=newWorld(stages[0],1);
+  gate.players[0].x=gate.section.barrier-28;
+  for(let i=0;i<18;i++)step(gate,inputs,tick,noop);
+  assert.equal(gate.players[0].x,gate.section.barrier-10);
+  assert.equal(gate.lights,0);
+});
+
+test("不同关卡清怪徽记凑满两枚才有双人入场盾，两个护盾各自消耗",()=>{
+  for(const badges of [0,1,2,4,3,5,6,7]){
+    const w=newWorld(stages[0],2,7,10,true,badges);
+    const unlocked=count(badges)>=2;
+    assert.deepEqual(w.players.map(p=>shielded(w,p)),[unlocked,unlocked]);
+    w.players[1].shieldUsed=true;
+    assert.deepEqual(w.players.map(p=>shielded(w,p)),[unlocked,false]);
+  }
+});

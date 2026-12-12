@@ -1,4 +1,5 @@
 type RoomState = "online" | "connecting" | "failed";
+const protocol = "v4";
 
 // Supabase Realtime protocol v1 (JSON). The game sends fresh snapshots, so
 // nothing is queued or replayed while disconnected or when the socket is busy.
@@ -37,13 +38,13 @@ export function joinRoom(
       const config = await response.json();
       if (closed) return;
       if (config.local) {
-        const channel = new BroadcastChannel("our-atlas-duo-v2");
+        const channel = new BroadcastChannel("our-atlas-duo-" + protocol);
         dispose = () => channel.close();
         channel.onmessage = (event) => { if (!closed) receive(event.data); };
         send = packet => channel.postMessage(packet);
         status("online");
       } else {
-        subscribe(config.url, config.topic);
+        subscribe(config.url, config.topic+"-" + protocol);
       }
     } catch {
       if (!closed) reconnect();

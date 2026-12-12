@@ -1,5 +1,37 @@
 import { allHearts, arrived, count, gear, locked, ready, shielded, type World } from "./game";
 import { stages } from "./routes";
+import { attacks, shieldUp, type Battle, type Mode } from "./battle";
+
+export function battleHint(f:Battle) {
+  const b=f.boss;
+  if(!b)return "";
+  if(!b.hp)return "首领被打败啦！";
+  if(b.warning || b.active)return attacks[b.attack];
+  const fallen=f.fighters.findIndex(p=>!p.hp);
+  if(fallen>=0)return "靠近 "+(fallen+1)+"P，站稳救援";
+  if (shieldUp(b)) {
+    if (!b.shell[0]) return "轮到 2P 击破粉色护盾";
+    if (!b.shell[1]) return "轮到 1P 击破蓝色护盾";
+    return b.phase===1?"长按攻击，一起破盾！":"第二阶段 · 护盾恢复了";
+  }
+  return "护盾已破，一起打出合击！";
+}
+
+const dodge = {
+  wave: "跳上高台躲火浪。第二阶段会连着来两道，别急着下来。",
+  rain: "竖光柱会瞄准脚下。等红线出现，左右跑出红色区域。",
+  fan: "迎着扇形星弹长按攻击，爱心可以抵消星弹。",
+  swoop: "先等首领冲出来再跳。它会原路折返，留一次空中跳。",
+  clock: "等横向红线快蓄满再跳，避开时针。必要时在空中再跳一次。",
+  seeds: "站进果雨的空隙。第二阶段有两批果子，等落完再走。",
+  tide: "涨潮前跳上高台，等水退去再下来。小心低处的搭档。",
+  nova: "长按攻击抵掉近处的星弹，或一起冲刺清空星环。",
+};
+export function battleTip(f:Battle) {
+  const b=f.boss;
+  if(!b)return "";
+  return dodge[b.attack]+" 长按攻击自动瞄准。1P 打蓝盾，2P 打粉盾，破盾后交替命中五次触发五倍合击。";
+}
 
 export const digits = (n: number) => String(n).padStart(2,"0");
 export const timer = (seconds: number) => digits(Math.floor(seconds/60)) + ":" + digits(Math.floor(seconds%60));
@@ -64,7 +96,10 @@ export function equipment(w:World) {
 const storageKey="our-atlas-duo-journey-v2";
 export const emptyBook = () => ({
   last: 0,
-  chapters: stages.map(()=>({ checkpoint:0, stamps:0, best:0, times:[0,0,0], carry:[0,0,0] })),
+  chapters: stages.map(()=>({
+    checkpoint:0, stamps:0, best:0, times:[0,0,0], carry:[0,0,0],
+    badges:[0,0,0], arena:null as {elapsed:number;stamps:number;badges:number}|null,
+  })),
 });
 export type Book = ReturnType<typeof emptyBook>;
 export function readBook(): Book {
@@ -80,9 +115,13 @@ export function readBook(): Book {
       chapter.checkpoint=Math.min(2,Math.floor(positive(old.checkpoint)));
       chapter.best=positive(old.best);
       chapter.stamps=old.stamps&7;
+      if (chapter.checkpoint===2 && positive(old.arena?.elapsed)) {
+        chapter.arena={elapsed:old.arena.elapsed,stamps:old.arena.stamps&7,badges:old.arena.badges&7};
+      }
       for(let leg=1;leg<=chapter.checkpoint;leg++){
         chapter.times[leg]=positive(old.times?.[leg]);
         chapter.carry[leg]=(old.carry?.[leg]||0)&((1<<leg)-1);
+        chapter.badges[leg]=(old.badges?.[leg]||0)&((1<<leg)-1);
       }
     });
   }catch { /* An unavailable store never blocks play. */ }
@@ -91,19 +130,24 @@ export function readBook(): Book {
 
 // Save only after both have reached a checkpoint. One chapter can be replayed
 // for a missed keepsake without clearing the stamps from other trips.
-export function record(book:Book,w:World,won:boolean): Book {
+export function record(book:Book,w:World,won:boolean,mode:Mode): Book {
+  if (mode==="practice" || mode==="rush")return book;
   const updated={ last:w.level,chapters:book.chapters.slice() };
   const old=updated.chapters[w.level];
-  const ch={...old, times:[...old.times],carry:[...old.carry]};
+  const ch={...old, times:[...old.times],carry:[...old.carry],badges:[...old.badges]};
   ch.checkpoint=Math.max(w.leg,old.checkpoint);
   ch.stamps|=w.stamps;
   if(won) {
+    ch.arena=null;
     const seconds=w.elapsed+w.time;
     ch.best=Math.min(ch.best||Infinity,seconds);
     updated.last=(w.level+1)%stages.length;
+  } else if(w.arena) {
+    ch.arena={elapsed:w.elapsed,stamps:w.stamps,badges:w.badges};
   } else {
     ch.times[w.leg]=w.elapsed;
     ch.carry[w.leg]=w.stamps;
+    ch.badges[w.leg]=w.badges;
   }
   updated.chapters[w.level]=ch;
   try{ localStorage.setItem(storageKey,JSON.stringify(updated)) }catch { /* keep this session */ }

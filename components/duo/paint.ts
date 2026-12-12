@@ -1,10 +1,12 @@
 import { drawScenery } from "./scenery";
 import { drawHug, drawSprite } from "./sprites";
 import {
-  cloud, collected, gear, locked, pulse, ready, shielded, solid, surface, type World,
+  cloud, collected, dashCooldown, gear, locked, pulse, ready, shielded, solid, surface, type World,
 } from "./game";
 import type { Tile } from "./routes";
 import { rain, reward } from "./goods";
+import { drawBoss, enemies, magic, shots, warning } from "./monsters";
+import type { Battle, CombatCue } from "./battle";
 
 type Ctx = CanvasRenderingContext2D;
 const ink = "#271d3b", cream = "#fff2c3";
@@ -154,11 +156,15 @@ function platform(c: Ctx, tile: Tile, world: World) {
     }
   }
 }
-function marker(c: Ctx,x:number,y:number,id:number) {
+function marker(c: Ctx,x:number,y:number,id:number,cooldown=0) {
   const color = id === 0 ? "#9fecff" : "#ffb4d1";
   r(c,ink,x-9,y-45,18,10); r(c,ink,x-2,y-35,4,2);
   r(c,ink,x-1,y-33,2);
   r(c,color,x-8,y-44,16,8);
+  if(cooldown>0) {
+    r(c,ink,x-8,y-37,16,2);
+    r(c,magic[id],x-8,y-36,Math.round(16*(1-cooldown/dashCooldown)));
+  }
   // 1P / 2P, a little bitmap typeface.
   const glyph = id ? ["1111","0001","1111","1000","1111"] : ["0010","0110","0010","0010","0111"];
   glyph.forEach((line,j)=>{
@@ -227,10 +233,158 @@ export function cameras(world:World) {
   const clamp=(x:number)=>Math.round(Math.min(world.section.width-480,Math.max(0,x)));
   return [clamp(mid-offset),clamp(mid+offset)];
 }
-export type Spark = { x:number; y:number; vx:number; vy:number; life:number; color:string; screen:boolean; shape:"dot"|"star"|"heart" };
+export type Spark = {
+  x:number; y:number; vx:number; vy:number; life:number; color:string; screen:boolean;
+  shape:"dot"|"star"|"heart"|"ring"|"text"; label?:string; strong?:boolean; cue?:CombatCue; side?:number;
+};
+
+export function combatFX(dust:Spark[],kind:CombatCue,x:number,y:number,value:number,reduced:boolean) {
+  if (kind==="appear") dust.length=0;
+  if (kind==="appear" || kind==="warn" || kind==="rush" || kind==="defeat")return;
+  const strong=["syncDash","shatter","duet","bossClear","enrage","revive","down"].includes(kind);
+  const color=kind==="cast"||kind==="guard"?magic[value%2]:kind==="hurt"||kind==="down"||kind==="enrage"?
+    "#ff9387":kind==="revive"?"#7affcd":strong?"#ffdd65":"#fffee2";
+  const count=kind==="cast"?2:kind==="bossClear"?36:strong?16:6;
+  const clear=kind==="bossClear";
+  const at={x,y,screen:false,vx:0,vy:0,color,strong,cue:kind};
+  const labels: Partial<Record<CombatCue,string>>={
+    hurt:"−1", strike:"−"+value, stomp:"踩中！", poof:"击败！", revive:"+2",
+    deflect:value===2?"抵消":"护盾", guard:value<2?"盾 −1":"格挡",
+    syncDash:"同心闪", shatter:"破盾！", duet:"合击 −"+value, enrage:"第二阶段", bossClear:"K.O.",
+  };
+  const label=labels[kind];
+  if(label && !(kind==="guard" && value>=2)){
+    // The shield's final point, break and phase change can land in one frame.
+    for(let i=dust.length-1; i>=0; i--) {
+      const d=dust[i];
+      if(d.shape!=="text" || Math.abs(x-d.x)>48)continue;
+      if((clear && d.cue!=="syncDash") || (kind==="shatter" && d.cue==="guard") || (kind==="enrage" && d.cue==="strike")) dust.splice(i,1);
+    }
+    const rise=clear?52:strong?57:kind==="hurt"?37:32;
+    dust.push({...at,shape:"text",label,side:value,y:Math.max(46,y-rise),
+      vy:reduced||clear?0:-23,life:clear?1.08:strong?.79:.43});
+  }
+  if(reduced)return;
+  if(kind!=="cast")dust.push({...at,shape:"ring",life:strong?.4:.24});
+  for(let i=0;i<count;i++){
+    const a=Math.random()*Math.PI*2, v=(strong?159:74)*(.42+Math.random()*.58);
+    dust.push({...at,vx:Math.cos(a)*v,vy:Math.sin(a)*v-26,
+      color:i%3===0?cream:kind==="syncDash"||kind==="duet"||clear?magic[i%2]:color,
+      shape:clear&&i%8===0?"heart":strong&&i%4===0?"star":"dot",
+      life:(strong?.45:kind==="cast"?.082:.19)*(.85+Math.random()*.65)});
+  }
+}
+// Precompute a half-heart for the two expanding, mirrored waves.
+const halfHeart=Array.from({length:101},(_,i)=>{
+  const a=Math.PI*i/100;
+  return [Math.sin(a)**3,(5*Math.cos(2*a)+2*Math.cos(3*a)+Math.cos(4*a)-13*Math.cos(a))/16];
+});
+
+function syncThread(c:Ctx,[a,b]:World["players"],remaining:number) {
+  const color=c.createLinearGradient(a.x,a.y-16,b.x,b.y-16);
+  color.addColorStop(0,magic[0]);color.addColorStop(.5,cream);color.addColorStop(1,magic[1]);
+  c.save();
+  c.beginPath();
+  c.moveTo(a.x,a.y-16);c.lineTo(b.x,b.y-16);
+  c.strokeStyle=color;
+  c.globalAlpha=Math.min(.25,remaining);
+  c.lineWidth=5;c.stroke();
+  c.globalAlpha*=4;
+  c.lineWidth=1.5;c.stroke();
+  for(const k of [remaining,1-remaining])star(c,a.x+(b.x-a.x)*k,a.y-16+(b.y-a.y)*k,2);
+  c.restore();
+}
+
+// A pair of orbits for a duet. Breaking the shield throws its two halves
+// outwards in the same cyan/rose colours as the actual shell.
+function burst(c:Ctx,d:Spark) {
+  const u=1-d.life/(d.strong?.4:.24);
+  const radius=(2-u)*u*(d.strong?48:19);
+  if(d.cue==="syncDash") {
+    c.save();
+    c.globalAlpha=Math.min(1,d.life*6);
+    for(const side of [0,1]) {
+      const dir=side?1:-1;
+      for(const [x,y] of halfHeart) {
+        const dx=x*dir*radius, dy=y*radius;
+        r(c,magic[side],d.x+dx-1,d.y+dy-1,3,3);
+        r(c,cream,d.x+dx,d.y+dy);
+        r(c,side?"#ffbc65":"#b69afa",d.x+.79*dx,d.y+.79*dy,2);
+      }
+      star(c,d.x+dir*radius,d.y+radius*.2,3);
+    }
+    heart(c,d.x,d.y);
+    c.restore();
+    return;
+  }
+  if(d.cue==="shatter") {
+    for(let i=0;i<16;i++) {
+      const a=(i+.5)*Math.PI/8, dist=42+radius*(i%2?.7:.43);
+      const x=d.x+dist*Math.cos(a),y=d.y+dist*Math.sin(a)+u*u*9;
+      const n=Math.ceil(4*(1-u)), color=magic[Math.cos(a)<0?0:1];
+      for(let j=-n;j<=n;j++) {
+        const width=n-Math.abs(j);
+        r(c,color,x-width,y+j,width*2+1);
+        r(c,cream,x-width,y+j);
+      }
+    }
+    return;
+  }
+  if(d.cue==="duet") {
+    for(let side=0;side<2;side++)for(let j=0;j<33;j++) {
+      const a=Math.PI*side+u*3.6-j*.08;
+      const x=d.x+18+Math.cos(a)*radius,y=d.y+Math.sin(a)*radius*.72;
+      r(c,magic[side],x,y,j<12?3:2,j<21?2:1);
+      if(j===0)star(c,x,y,3);
+    }
+    return;
+  }
+  for(let i=0;i<40;i++) {
+    const a=i*Math.PI/20;
+    r(c,d.color,d.x+Math.cos(a)*radius,d.y+Math.sin(a)*radius,d.life>.12?2:1);
+  }
+}
+
+// Size and place labels in each camera's world space so they never straddle
+// the split or mask a player's location and revive gauge.
+function feedback(c:Ctx,dust:Spark[],w:World,left:number,width:number,boss?:Battle["boss"]) {
+  const visible=dust.filter(d=>d.shape==="text" && d.x>=left && d.x<left+width);
+  if(!visible.length)return;
+  const taken=w.players.filter(p=>!p.respawn).map(p=>({x:p.x,y:p.y-22,w:14,h:25}));
+  if(boss?.hp) {
+    taken.push({x:boss.x,y:boss.y,w:31,h:30});
+    if(boss.warning) taken.push({x:boss.x,y:boss.y-48,w:10,h:10});
+  }
+  c.save();
+  c.textAlign="center";c.textBaseline="middle";c.lineJoin="round";
+  for(const d of visible.sort((a,b)=>Number(b.strong)-Number(a.strong))) {
+    if(!d.label)continue;
+    const clear=d.cue==="bossClear",size=clear?24:d.strong?13:10;
+    c.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const w2=Math.ceil(c.measureText(d.label).width/2)+5,h=Math.ceil(size/2)+2;
+    const x=Math.round(Math.max(left+w2+3,Math.min(left+width-w2-3,d.x)));
+    const step=h*2+2;
+    const y=[0,-1,1,-2,2,-3,3].map(i=>Math.round(d.y)+step*i).find(y=>
+      y>h+7 && y<260-h && !taken.some(b=>Math.abs(y-b.y)<h+b.h && Math.abs(x-b.x)<w2+b.w));
+    if(y===undefined)continue;
+    taken.push({x,y,w:w2,h});
+    c.globalAlpha=Math.min(1,d.life*10);
+    c.lineWidth=clear?5:3;
+    c.strokeStyle=ink;c.fillStyle=d.color;
+    if(clear) {
+      c.strokeText(d.label,x,y+2);c.fillStyle="#ff7184";c.fillText(d.label,x,y+2);
+      c.fillStyle=cream;
+      star(c,x-w2,y+1,3);star(c,x+w2,y+1,3);
+    }
+    c.strokeText(d.label,x,y);
+    c.fillText(d.label,x,y);
+  }
+  c.restore();
+}
 function particles(c:Ctx, dust:Spark[], screen:boolean) {
-  for (const d of dust) if (d.screen===screen) {
-    if (d.shape==="heart" && d.life>.12) heart(c,d.x,d.y);
+  for (const d of dust) if (d.screen===screen && d.shape!=="text") {
+    if(d.shape==="ring")burst(c,d);
+    else if (d.shape==="heart" && d.life>.12) heart(c,d.x,d.y);
     else if (d.shape!=="dot") star(c,d.x,d.y,d.life>.22?2:1);
     else r(c,d.color,d.x,d.y,2,2);
   }
@@ -240,6 +394,7 @@ function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
   const {tiles,barrier,goal,storms}=w.section;
   const visible=(x:number)=>x>=offset-110&&x<offset+590;
   for(const tile of tiles)if(visible(tile.x))platform(c,tile,w);
+  if(w.arena)return;
   if(!w.lights && visible(barrier)) {
     const y=tiles.find(tile=>tile.kind==="gate")!.y-45;
     for(let v=0;v<268;v+=8) {
@@ -295,7 +450,40 @@ function speech(c:Ctx,x:number,y:number,dir:number){
   c.restore();
 }
 
-function actors(c:Ctx,w:World,t:number,offset:number){
+function dashTrail(c:Ctx,w:World,t:number){
+  for(const id of [0,1] as const) {
+    const p=w.players[id];
+    if(!p.dash || p.respawn) continue;
+    const length=Math.round((.15-p.dash)*356);
+    const color=magic[id];
+    c.save();
+    c.translate(Math.round(p.x), Math.round(p.y));
+    c.scale(p.face,1);
+    for(const dx of [26,13]) if(length>=dx) {
+      c.globalAlpha=dx===26?.18:.4;
+      drawSprite(c,id,-dx,0,1,"idle",t,false,"dash");
+    }
+    c.globalAlpha=.9;
+    for(let i=0;i<5;i++) {
+      const y=-26+5*i, n=length+3-(i%3)*6;
+      if(n<8) continue;
+      r(c,color+"80",-n,y,n-3,2);
+      r(c,i===2?"white":color,4-n,y,n-8);
+      r(c,color,-n-5,y,3);
+    }
+    for(let i=0;i<6;i++) {
+      r(c,color,11+i,-23+i,2);
+      r(c,color,11+i,-12-i,2);
+    }
+    c.restore();
+  }
+}
+
+function actors(c:Ctx,w:World,t:number,offset:number,fight:Battle|undefined,reduced:boolean,dust:Spark[]){
+  if(!reduced) {
+    if(fight && fight.syncCooldown>5.5)syncThread(c,w.players,fight.syncCooldown-5.5);
+    dashTrail(c,w,t);
+  }
   const [a,b]=w.players;
   const close=!a.respawn && !b.respawn && Math.abs(a.x-b.x)<21 && Math.abs(a.y-b.y)<25;
   const mid=Math.max(20,Math.min(w.section.width-20,(a.x+b.x)/2));
@@ -306,7 +494,7 @@ function actors(c:Ctx,w:World,t:number,offset:number){
     if (p.floor>=0) r(c,"#301e4f88",x-7,y-1,14,2);
     if (shielded(w,p) || p.immune>0) {
       c.save();
-      c.globalAlpha=p.immune>0?.65+.3*Math.cos(t*23):.8;
+      c.globalAlpha=p.immune>0&&!reduced?.65+.3*Math.cos(t*23):.8;
       for(let i=0;i<96;i++){
         const rad=i*Math.PI/48;
         r(c,i<53?"#74f8ed":"#fffde1",x+Math.cos(rad)*16,y-16+Math.sin(rad)*18,1,2);
@@ -320,10 +508,41 @@ function actors(c:Ctx,w:World,t:number,offset:number){
     }
     const airborne=p.floor===-1 && p.onHead===null;
     const pose=airborne?(p.vy>0?"fall":"rise"):Math.abs(p.vx)>10?"walk":"idle";
+    const hero=fight?.fighters[id];
+    const other=w.players[1-id];
+    const down=hero?.hp===0, helping=!!fight?.fighters[1-id].rescue;
+    // Grace also covers a spent shield and a sync dash. React only to a real injury.
+    const hurt=hero?.grace && dust.some(d=>d.cue==="hurt" && d.side===id && d.life>.25);
+    const revived=hero && hero.grace>1.72 && dust.some(d=>d.cue==="revive" && d.side===id);
+    // Match the .148s attack and settle during the first part of the .395s cooldown.
+    const firing=!!hero && hero.cooldown>.175 && !!hero.hp && fight?.boss?.hp!==0;
+    const bolt=firing && fight?.shots.findLast(s=>s.side===id);
+    const facing=helping || down ? other.x-x : bolt ? bolt.vx : firing && fight?.boss ? fight.boss.x-x : p.face;
+    const face=p.dash?p.face:facing===0?(id?-1:1):facing>0?1:-1;
+    const move=down?"down":hurt?"hurt":p.dash?"dash":helping?"help":
+      !firing?undefined:hero.recoil>.118&&!reduced?"wind":hero.recoil>.046||reduced?"cast":"recover";
     c.save();
-    if (close && id===1) c.globalAlpha=.7+Math.abs(a.x-b.x)/70;
-    drawSprite(c,side,x,y,p.face,pose,t,p.ouch>.41);
+    if (close && id===1 && !helping) c.globalAlpha=.7+Math.abs(a.x-b.x)/70;
+    if (down) c.globalAlpha=close?.32+Math.abs(a.x-b.x)/45:.77;
+    else if(hero?.grace && !hurt) {
+      const shield=hero.grace>1.24?"#7affcd":magic[id];
+      for(let j=0;j<8;j++) {
+        const rad=j*Math.PI/4+(reduced?0:t*2);
+        r(c,shield,x+Math.cos(rad)*15,y-16+Math.sin(rad)*17,2,2);
+      }
+    }
+    drawSprite(c,side,x,y,face,revived&&!move&&!reduced?"cheer":pose,t,p.ouch>.41,move);
     c.restore();
+    if(down) return;
+    if(move==="cast" || move==="wind") {
+      const wind=move==="wind", xx=x+face*(wind?5:14);
+      r(c,magic[id],xx-2,y-17,5,4);
+      star(c,xx,y-16,wind?1:3);
+      if(!wind && !reduced) for(const v of [-1,1]) {
+        r(c,magic[id],xx+3*face,y-16+v*4,3);
+        r(c,cream,xx+6*face,y-16+v*5,2);
+      }
+    }
     if(airborne) {
       const n=(w.items & gear.wing?3:2)-Math.max(p.jumps,1);
       for(let i=0;i<n;i++) star(c,x-3*(n-1)+i*6,y+5,1);
@@ -333,31 +552,52 @@ function actors(c:Ctx,w:World,t:number,offset:number){
   w.players.forEach((p,id)=>{
     if (p.respawn>0) return;
     const x=Math.round(p.x), y=Math.round(p.y), dir=x-offset<392?1:-1;
-    if (y>49 && p.floor!==w.section.tiles.length-1) {
-      if (close) marker(c,Math.round(mid)+(id?10:-10),Math.round(Math.min(a.y,b.y)),id);
-      else if (w.players[1-id].onHead===null) marker(c,x,y,id);
-      else if (!p.ouch) marker(c,x+dir*23,y+12,id);
+    const sign=(id?1:-1)*(a.x>b.x?-1:1);
+    const hero=fight?.fighters[id];
+    if(hero?.hp===0) {
+      const ratio=hero.rescue/.72, color=ratio?"#78ffd4":"#ff8297";
+      const cx=close?Math.round(mid)+sign*11:x, cy=close?Math.round(Math.min(a.y,b.y)):y;
+      r(c,ink,cx-9,cy-46,18,14);
+      r(c,color,cx-2,cy-45,4,8);r(c,color,cx-4,cy-43,8,4);
+      r(c,"#6f4666",cx-8,cy-36,16,3);r(c,color,cx-8,cy-36,Math.round(16*ratio),3);
+      if(ratio) {
+        const other=w.players[1-id], f=reduced?.5:1-(ratio*2)%1;
+        const dx=close?cx+sign*5:x+(other.x-x)*f, dy=y+(other.y-y)*f-9;
+        r(c,color,dx-3,dy,7,2);r(c,color,dx-1,dy-2,2,6);
+      }
+      return;
+    }
+    if (y>49 && (w.arena || p.floor!==w.section.tiles.length-1)) {
+      if (close) marker(c,Math.round(mid)+10*sign,Math.round(Math.min(a.y,b.y)),id,p.dashReady);
+      else if (w.players[1-id].onHead===null) marker(c,x,y,id,p.dashReady);
+      else if (!p.ouch) marker(c,x+dir*23,y+12,id,p.dashReady);
     }
     if (p.ouch>0) speech(c,x,y,dir);
   });
 }
 
-export function paint(c:Ctx,w:World,t:number,postcard:boolean,won:boolean,dust:Spark[] = [],wonFor=Infinity) {
+export function paint(c:Ctx,w:World,t:number,postcard:boolean,won:boolean,dust:Spark[] = [],wonFor=Infinity,
+  fight?:Battle,reduced=false) {
   c.imageSmoothingEnabled=false;
   if (postcard) {
     drawScenery(c,w.section.scene,t);
     cover(c,w.level,t,won,won && w.section.scene==="fireworks",wonFor);
+    if(fight?.boss && !won)drawBoss(c,w.level,fight.boss,t,reduced,true);
   } else {
     const [left,right]=cameras(w);
     const pane=(offset:number,x:number,width:number)=>{
       c.save();
       c.beginPath(); c.rect(x,0,width,270); c.clip();
-      drawScenery(c,w.section.scene,t,offset/(w.section.width-480));
-      r(c,"#1c0d3726",0,0,480,270);
+      drawScenery(c,w.section.scene,t,w.arena?.94:offset/(w.section.width-480));
+      r(c,w.arena?"#1c0d3754":"#1c0d3726",0,0,480,270);
       c.translate(-offset,0);
       sceneryItems(c,w,t,offset);
-      actors(c,w,t,offset);
+      if(fight?.boss) warning(c,fight.boss,t,reduced);
+      if(fight) enemies(c,fight,w.level,t,reduced,offset);
       particles(c,dust,false);
+      actors(c,w,t,offset,fight,reduced,dust);
+      if(fight)shots(c,fight,t);
+      feedback(c,dust,w,offset+x,width,fight?.boss);
       c.restore();
     };
     if (left===right) pane(left,0,480);

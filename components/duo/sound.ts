@@ -113,6 +113,70 @@ function score(cue: Cue, { chip, bell, round, air }: Instruments) {
       round(0, 55, .42, .126); run(chip, [67, 72, 76], .09, .28, .113);
       bell(.3, 79, .485, .132); bell(.404, 84, .644, .109);
       break;
+    case "dash":
+      air(0, .15, .196); chip(0, 49, .16, .107, 79); round(.07, 73, .133, .069, 86);
+      break;
+    case "syncDash":
+      round(0, 50, .31, .135, 40); chip(.03, 55, .21, .104, 76);
+      run(bell, [67, 76, 79, 84, 88], .056, .29, .089, .04);
+      break;
+    case "cast":
+      round(0, 69, .108, .064, 82); air(0, .046, .068);
+      break;
+    case "strike":
+      air(0, .067, .19); chip(0, 59, .106, .12, 40); round(.01, 81, .077, .082, 66);
+      break;
+    case "stomp":
+      round(0, 57, .142, .16, 36); chip(.048, 60, .21, .125, 84);
+      break;
+    case "poof":
+      air(0, .14, .175); round(0, 58, .2, .13, 39);
+      run(chip, [74, 79, 86], .043, .135, .097, .04);
+      break;
+    case "deflect":
+      air(0, .074, .115); bell(0, 86, .2, .115); chip(.025, 78, .13, .082, 92);
+      break;
+    case "guard":
+      round(0, 56, .13, .11, 47); bell(.01, 75, .16, .089); bell(.016, 82, .11, .045);
+      break;
+    case "shatter":
+      air(0, .21, .237); round(0, 58, .315, .179, 35);
+      run(bell, [91, 88, 84, 79, 74], .032, .33, .108);
+      break;
+    case "duet":
+      round(0, 69, .235, .2, 33); air(0, .13, .205);
+      run(chip, [60, 67, 72], .042, .22, .11); bell(.12, 84, .31, .116);
+      break;
+    case "hurt":
+      air(0, .124, .17); chip(0, 65, .164, .153, 43); chip(.083, 51, .142, .094, 37);
+      break;
+    case "down":
+      air(0, .14, .17); run(chip, [67, 63, 58, 51], .094, .2, .125);
+      break;
+    case "revive":
+      round(0, 55, .31, .145); run(bell, [60, 64, 67, 72, 79], .065, .32, .132);
+      break;
+    case "appear":
+      run(round, [42, 42, 45], .154, .34, .162);
+      run(chip, [54, 61, 69, 73], .148, .34, .109); bell(.51, 81, .51, .114);
+      break;
+    case "warn":
+      chip(0, 78, .133, .106, 81); chip(.164, 78, .133, .104, 81);
+      break;
+    case "rush":
+      air(0, .21, .205); chip(0, 66, .245, .105, 37); round(.07, 53, .2, .125, 33);
+      break;
+    case "enrage":
+      run(chip, [50, 53, 57, 60], .092, .25, .124);
+      air(.23, .217, .172); round(.28, 56, .35, .171, 37);
+      break;
+    case "bossClear":
+      air(0, .21, .24); round(0, 67, .39, .215, 33);
+      run(bell, [60, 64, 67, 72, 76, 79, 84], .082, .42, .121, .09);
+      break;
+    case "defeat":
+      round(0, 48, .65, .135); run(bell, [72, 67, 64, 60], .136, .45, .11, .22);
+      break;
     case "win": case "finale": {
       const final = cue === "finale";
       round(0, 48, .53, .135); round(.42, 43, .52, .132);
@@ -140,6 +204,7 @@ export class Mixer {
   private readonly active = new Set<AudioScheduledSourceNode>();
   private readonly last = new Map<Cue, number>();
   private bus: GainNode;
+  get musicBus(){return this.bus}
   private nextHeart = 0;
   private nextVoice = 0;
   readonly voices: Partial<Record<Voice, AudioBuffer>> = {};
@@ -239,6 +304,7 @@ export class Mixer {
 export class Chimes {
   private audio?: AudioContext;
   private mixer?: Mixer;
+  get musicBus(){return this.mixer?.musicBus}
 
   unlock() {
     try {

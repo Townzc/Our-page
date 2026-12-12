@@ -241,3 +241,206 @@ body:has(.duo-dialog[open]) { overflow: hidden }
     to { opacity: 1; transform: translateY(0) }
   }
 }
+
+/* Chapter encounters share the play area's scale, including in fullscreen. */
+.duo-shell:has(.duo-boss) { width: min(93vw, 1240px, max(600px, (100dvh - 215px) * 16 / 9)) }
+.duo-title.duel h1 { font-size: 7.6cqw; margin-top: 1.4cqw }
+.duo-itinerary .duo-practice {
+  font-weight: 650; color: #ffbcb4; padding: 3px 9px; border: 1px solid #ad7288;
+  border-radius: 5px; background: #562b4a;
+}
+.duo-itinerary .duo-practice[aria-pressed="true"] {
+  background: #803e52; border-color: #ffce82; color: #ffefb5;
+}
+.duo-p0 { --who: #8ee7ff }
+.duo-p1 { --who: #ffafc6 }
+.duo-retry { display: flex; gap: 2cqw; margin-top: 1cqw }
+.duo-boss {
+  position: absolute; top: 2.6%; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; flex-direction: column; gap: .7cqw; font-size: 1.57cqw;
+  font-variant-numeric: tabular-nums; color: #fff3db; pointer-events: none; white-space: nowrap;
+}
+.duo-boss-bar {
+  display: flex; align-items: center; gap: .76cqw; padding: .6cqw 1.18cqw .72cqw;
+  box-shadow: 0 .29cqw #1b0b27, inset 0 .16cqw #876086; border-radius: .45cqw; background: #231731f5;
+}
+.duo-boss svg { width: 1.85cqw; height: 1.85cqw; fill: currentColor }
+.duo-boss-bar > svg, .duo-phase { color: #ffc967 }
+.duo-boss-bar > strong { font-weight: 700; letter-spacing: .06em }
+.duo-boss-bar > span { font: bold 1.48cqw/1.2 ui-monospace, monospace }
+.duo-boss-bar [role="meter"] {
+  height: 1.2cqw; width: 23cqw; background: #563451; position: relative; overflow: hidden;
+  box-shadow: 0 0 0 .2cqw #120c24; margin: 0 .3cqw; border-radius: .22cqw;
+}
+.duo-boss-bar [role="meter"] > * { position: absolute; inset: 0 auto 0 0; display: block; background: #fff3c1 }
+.duo-boss-bar [role="meter"] b { box-shadow: inset 0 .24cqw #fffa, inset 0 -.25cqw #82245866 }
+.duo-boss-bar [role="meter"]::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(to right, transparent 0 calc(10% - .15cqw), #23173170 calc(10% - .15cqw) 10%);
+}
+.duo-armor, .duo-armor span { display: flex; align-items: center; gap: .3cqw }
+.duo-armor span { color: var(--who); font-weight: 800 }
+.duo-armor svg { height: 1.4cqw; width: 1.4cqw }
+.duo-armor .clear { opacity: .42 }
+.duo-attack {
+  padding: .18cqw 1.16cqw .32cqw; background: #241435dc; border-radius: .45cqw;
+  color: #ffe4a6; font-weight: 600; font-size: 1.62cqw; line-height: 1.4;
+}
+.duo-boss.danger .duo-attack {
+  background: #972948; box-shadow: 0 0 0 .14cqw #ffab8b, 0 .3cqw #361431; color: #fff7d5;
+}
+.duo-progress .duo-life { position: relative; gap: 3px; color: #ffbdbc; font-weight: 700 }
+.duo-life b { font: bold 14px/1.2 ui-monospace, monospace; margin-right: 3px; color: var(--who) }
+.duo-life i, .duo-combo i { width: 10px; height: 10px; background: #543e61; transform: skew(-12deg) }
+.duo-life i.full { background: var(--who); box-shadow: inset 0 2px #fff7, inset 0 -2px #39163f54 }
+.duo-progress.combat { gap: clamp(13px,4vw,54px) }
+.duo-progress.combat .duo-life i { width: clamp(14px,2.2vw,28px); height: 13px }
+.duo-combo { font-weight: 650; color: #ffda95 }
+.duo-combo i { background: #74556b; transform: rotate(45deg); height: 9px; width: 9px; margin-left: 3px }
+.duo-combo i.full { background: #ffe699; box-shadow: 0 0 7px #ffcb7899 }
+.duo-foes { color: #f4bfdd; min-width: 55px }
+.duo-life em { position: absolute; left: 23px; right: 0; bottom: -4px; height: 2px; background: #735579 }
+.duo-life em::before { content: ""; display: block; height: 100%; background: var(--who); width: var(--dash,100%) }
+.duo-life em.ready::before { background: #f9eab7 }
+.duo-life .duo-shield { color: #9affec; fill: #53c7de5c }
+.duo-guide kbd:nth-of-type(n+3) { margin-left: 5px }
+.duo-help { gap: clamp(14px,3.8vw,52px); flex-wrap: wrap }
+@media (prefers-reduced-motion:no-preference) {
+  .duo-boss-bar [role="meter"] i { transition: width .38s ease-out }
+  .duo-boss.danger .duo-attack { animation: duo-rise .14s ease-out }
+  .duo-combo i.full { animation: duo-heartbeat .25s ease-out }
+}
+@media (max-width: 930px), (max-height: 740px) {
+  .duo-help { gap: 13px 22px; font-size: 12px }
+  .duo-guide { gap: 4px; font-size: 12px }
+  .duo-guide kbd { min-width: 20px; height: 21px; font-size: 12px }
+  .duo-guide b { margin: 0; font-size: 13px }
+  .duo-progress { gap: 13px }
+}
+@media (max-width: 700px) {
+  .duo-boss { font-size: 2.3cqw }
+  .duo-boss-bar [role="meter"] { width: 32cqw; height: 1.5cqw }
+  .duo-boss-bar > span, .duo-attack { font-size: 2.18cqw }
+  .duo-progress, .duo-progress.combat { gap: 9px; font-size: 11px; flex-wrap: wrap }
+  .duo-life b { font-size: 11px }
+  .duo-life i { width: 6px; height: 9px }
+  .duo-life em { left: 18px }
+  .duo-progress.combat .duo-life i { width: 8px }
+  .duo-combo i { width: 6px; height: 6px; margin: 1px }
+  .duo-progress .duo-time, .duo-progress .duo-foes { display: none }
+  .duo-itinerary nav { flex-wrap: wrap; gap: 5px 13px }
+  .duo-itinerary button + button::before { display: none }
+  .duo-progress .duo-combo { gap: 3px }
+  .duo-practice { font-size: 12px }
+}
+@media (max-height:640px) and (min-width:701px) {
+  .duo-shell:has(.duo-boss) { width: max(570px, (100dvh - 168px) * 16 / 9) }
+}
+
+
+.duo-progress .duo-sync { color: #ffe392; min-width: 95px; font-weight: 650; font-size: 13px }
+.duo-sync svg { fill: currentColor }
+.duo-progress .duo-sync.cooling { color: #cbbce1 }
+.duo-stages button:has(canvas) {
+  display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto;
+  column-gap: 8px; row-gap: 2px; padding: 5px 2px; align-content: center; justify-items: start;
+}
+.duo-stages canvas { width: 35px; height: 35px; image-rendering: pixelated; grid-row: span 2 }
+.duo-stages .duo-stars, .duo-itinerary .duo-stars { display: inline-flex; gap: 3px }
+.duo-stars svg { color: #987ca6 }
+.duo-stars svg.earned { color: #ffea94; fill: #ffc65f }
+.duo-itinerary .duo-trial-guide { color: #edcee0; white-space: normal }
+.duo-recap { display: flex; justify-content: center; align-items: center; margin-top: 13px; color: #eadcec; font-size: 13px }
+.duo-recap span { padding-inline: clamp(5px, 1.5vw, 20px) }
+.duo-recap span + span { border-left: 1px solid #a68fb277 }
+.duo-recap b { color: #ffde98; margin-left: 3px }
+.duo-recap + .duo-summary { margin-top: 10px }
+@media (max-width:940px), (max-height:765px) {
+  .duo-stages button:has(canvas) { column-gap: 3px }
+  .duo-stages button:has(canvas) b { font-size: 12px }
+  .duo-stages canvas { width: 27px; height: 27px }
+  .duo-progress.combat { gap: 17px }
+}
+@media (max-width:700px) {
+  .duo-progress.combat { gap: 9px }
+  .duo-progress .duo-sync { font-size: 11px; min-width: unset }
+  .duo-recap { font-size: 12px }
+  .duo-guide { gap: 5px }
+}
+
+.duo-tools .duo-cards-button {
+  width: auto; padding-inline: 7px; gap: 6px; color: #ffdb94; font-size: 13px;
+}
+.duo-dialog .duo-btn.mint { --hue:#8de5d4; --edge:#defeeb; --base:#43998c }
+.duo-score { position: relative }
+.duo-score[aria-pressed="false"]::after {
+  content: ""; position: absolute; width: 18px; height: 1.5px; background: currentColor;
+  transform: rotate(-45deg); box-shadow: 0 -2px #302441;
+}
+.duo-postcards {
+  padding: 0; margin: auto; border: 0; background: transparent; color: #fff0d5;
+  max-width: 96vw; max-height: 100dvh; overflow: auto;
+}
+.duo-postcards::backdrop { background: #100b21db; backdrop-filter: blur(6px) }
+.duo-postcards img {
+  width: min(87vw, 1040px, max(270px, (100dvh - 145px) * 1.5)); height: auto;
+  display: block; box-shadow: 0 9px 34px #09021870; background: #ffedcd;
+}
+.duo-postcards header, .duo-postcards footer { display: flex; align-items: center; gap: 16px; padding-block: 10px }
+.duo-postcards header { justify-content: space-between; font-size: 14px; letter-spacing: .06em }
+.duo-postcards footer { justify-content: center; padding-block: 18px }
+.duo-postcards button { width: 38px; height: 38px; border-radius: 4px }
+.duo-postcards button:hover { background: #ffffff1a }
+.duo-postcards .duo-save {
+  display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; text-decoration: none;
+  padding: 8px 18px; color: #35203a; background: #ffdc98; font-size: 15px; font-weight: 650;
+}
+.duo-postcards .duo-save:hover { background: #ffe8b8 }
+.duo-postcards .duo-save:not([href]) { opacity: .55; pointer-events: none }
+.duo-itinerary .duo-rush-btn {
+  color: #ffe59b; background: #4c332d; border: 1px solid #b98957; border-radius: 5px;
+  font-weight: 650; padding: 3px 9px;
+}
+.duo-itinerary nav:has(.duo-practice) { flex-wrap: wrap }
+.duo-itinerary:has(.duo-trial-guide), .duo-progress.combat { flex-wrap: wrap; row-gap: 9px }
+.duo-rush-line {
+  display: flex; align-items: center; justify-content: center; list-style: none;
+  padding: 0; margin: 23px 0 0; gap: clamp(12px,3.1vw,44px);
+}
+.duo-rush-line + .duo-itinerary { margin-top: 9px }
+.duo-rush-line li {
+  display: grid; place-items: center; position: relative; border: 1px solid #9e7d94;
+  width: clamp(37px,5.4vw,48px); aspect-ratio: 1; background: #251936; border-radius: 6px;
+}
+.duo-rush-line canvas { width: 90%; height: auto; image-rendering: pixelated }
+.duo-rush-line li::before {
+  content: ""; position: absolute; width: clamp(12px,3.1vw,44px); height: 2px;
+  right: 100%; background: #8e6c93;
+}
+.duo-rush-line li:first-child::before { display: none }
+.duo-rush-line li b, .duo-rush-line li svg {
+  position: absolute; right: -4px; bottom: -3px; background: #4c315a; color: #ffeab2;
+  font: bold 11px/15px ui-monospace,monospace; min-width: 15px; text-align: center; border-radius: 2px;
+}
+.duo-rush-line .beat { border-color: #ffda85; background: #5b382f; box-shadow: 0 0 12px #ffe89a47 }
+.duo-rush-line .beat::before, .duo-rush-line .beat svg { background: #ffda85; color: #42233c; stroke-width: 3 }
+@media (max-width: 950px), (max-height: 760px) {
+  .duo-tools .duo-cards-button span { display: none }
+  .duo-tools .duo-cards-button { padding: 0 4px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .duo-postcards[open] { animation: duo-rise .24s ease-out }
+}
+
+/* Keep both health bars in sight even in a short split-screen window. */
+@media (min-width: 701px) and (max-height: 525px) {
+  .duo-shell:has(.duo-progress) { width: min(93vw, 840px) }
+  .duo-shell:has(.duo-progress) .duo-screen {
+    width: min(100%, (100dvh - 105px) * 16 / 9); margin-inline: auto;
+  }
+  .duo-shell:has(.duo-progress) .duo-help, .duo-shell:has(.duo-progress) .duo-note { display: none }
+  .duo-progress { margin-top: 16px }
+  .duo-progress.combat { gap: 13px }
+  .duo-progress.combat .duo-life i { width: 14px }
+  .duo-boss-bar, .duo-attack, .duo-boss-bar > span, .duo-hud { font-size: max(10px,1.7cqw) }
+}

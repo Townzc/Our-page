@@ -186,5 +186,13 @@ const chapters = [
     ],
   },
 ];
-export const stages = chapters.map((chapter, id) => ({ ...chapter, id }));
+export const stages = chapters.map((chapter, id) => ({
+  ...chapter, id,
+  arena: {
+    ...section(chapter.sections[2].scene, "首领战", "path", "", [
+      [240,235,480], [94,180,87], [219,127,76], [336,185,84],
+    ]),
+    width:480,
+  },
+}));
 export type Stage = typeof stages[number];
