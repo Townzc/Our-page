@@ -407,6 +407,7 @@ export default function Home({
           </div>
         )}
       </main>
+      <div id="music-credits" />
       <footer className="site-footer">
         <span>
           <Mark />

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Pause, Play, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { connectCastWidget, recordingFrame, recordingLink } from "../lib/cast-widget";
+import { LoaderCircle, Pause, Play, X } from "lucide-react";
 import SoundtrackImport from "./SoundtrackImport";
 
 const audioUrl = "/api/soundtrack/audio";
@@ -20,6 +22,12 @@ export default function DailyTrackPlayer({
   const popoverId = useId();
   // Keep the loaded audio card alive when folded so the song keeps playing.
   const [panel, setPanel] = useState<"unused" | "open" | "closed">("unused");
+  const [credits, setCredits] = useState<HTMLElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const widget = useRef<ReturnType<typeof connectCastWidget> | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const wanted = useRef(false);
   const playAttempt = useRef(0);
@@ -54,7 +62,47 @@ export default function DailyTrackPlayer({
     };
   }, [checkFile, initialSoundtrack]);
 
+  useLayoutEffect(() => {
+    setCredits(document.getElementById("music-credits"));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!credits || available || fallback || !frame.current) return;
+    const player = connectCastWidget(frame.current, {
+      playing() {
+        firstTapHandled.current = true;
+        wanted.current = true;
+        setWaiting(false);
+        setPlaying(true);
+      },
+      stopped() {
+        wanted.current = false;
+        setWaiting(false);
+        setPlaying(false);
+      },
+      unavailable() {
+        wanted.current = false;
+        setWaiting(false);
+        setPlaying(false);
+        setFallback(true);
+      },
+    });
+    widget.current = player;
+    return () => {
+      player.disconnect();
+      widget.current = null;
+    };
+  }, [credits, available, fallback]);
+
   const start = useCallback(() => {
+    if (!available) {
+      if (!widget.current) return;
+      if (!widget.current.ready) firstTapHandled.current = false;
+      wanted.current = true;
+      setWaiting(true);
+      widget.current.play();
+      return;
+    }
     const media = audio.current;
     if (!media) return;
     const attempt = ++playAttempt.current;
@@ -69,18 +117,18 @@ export default function DailyTrackPlayer({
       setNotice("暂时无法播放，轻点可重试。");
       void checkFile();
     });
-  }, [checkFile]);
+  }, [available, checkFile]);
 
   useEffect(() => {
-    if (!available || firstTapHandled.current) return;
+    if ((!available && fallback) || firstTapHandled.current) return;
     function onFirstTap(event: MouseEvent) {
       if (!event.isTrusted || event.button !== 0 || document.hidden) return;
+      if (firstTapHandled.current) return;
       firstTapHandled.current = true;
-      document.removeEventListener("click", onFirstTap, true);
       // The player has its own toggle. Never talk over a voice letter or a wish.
       const target = event.target;
-      if (interrupted || wanted.current || !(target instanceof Element) ||
-          control.current?.contains(target) ||
+      if (interrupted || !(target instanceof Element) ||
+          control.current?.contains(target) || credits?.contains(target) ||
           target.closest("audio, video, input, textarea, select, .mail-reader, .birthday-cake, .daily-cake-entry, .holiday-link")) return;
       try {
         if (sessionStorage.getItem("atlas-music-muted") === "true") return;
@@ -89,19 +137,24 @@ export default function DailyTrackPlayer({
     }
     document.addEventListener("click", onFirstTap, true);
     return () => document.removeEventListener("click", onFirstTap, true);
-  }, [available, interrupted, start]);
+  }, [available, credits, fallback, interrupted, start]);
 
   useLayoutEffect(() => {
+    widget.current?.setInterrupted(interrupted);
     if (interrupted) {
+      setWaiting(false);
+      setPlaying(false);
       ++playAttempt.current;
       audio.current?.pause();
       setPanel(previous => previous === "open" ? "closed" : previous);
     } else if (wanted.current) {
+      if (available) setWaiting(false);
       start();
     }
-  }, [interrupted, start]);
+  }, [interrupted, start, credits, fallback, available]);
 
-  const panelOpen = !available && !interrupted && panel === "open";
+  const showCard = !available && fallback;
+  const panelOpen = showCard && !interrupted && panel === "open";
   useEffect(() => {
     if (!panelOpen) return;
     function onPointer(event: PointerEvent) {
@@ -120,8 +173,8 @@ export default function DailyTrackPlayer({
     };
   }, [panelOpen]);
 
-  const label = available
-    ? (playing ? "暂停 Helpless" : "播放 Helpless")
+  const label = !showCard
+    ? (playing ? "暂停 Helpless" : waiting ? "取消加载 Helpless" : "播放 Helpless")
     : (panelOpen ? "收起《Helpless》播放器" : "展开《Helpless》播放器");
 
   function toggle() {
@@ -130,7 +183,9 @@ export default function DailyTrackPlayer({
     if (wanted.current) {
       wanted.current = false;
       ++playAttempt.current;
+      widget.current?.pause();
       audio.current?.pause();
+      setWaiting(false);
       setPlaying(false);
     } else {
       onRequestPlay();
@@ -140,39 +195,60 @@ export default function DailyTrackPlayer({
 
   return (
     <div className="soundtrack-control" ref={control}>
+      {!available && !showCard && <link rel="preconnect" href="https://w.soundcloud.com" />}
       <button type="button" ref={trigger} className="music-toggle"
-        onClick={available ? toggle : () => setPanel(panelOpen ? "closed" : "open")}
+        onClick={!showCard ? toggle : () => setPanel(panelOpen ? "closed" : "open")}
         aria-label={label} title={label} disabled={interrupted}
-        aria-pressed={available ? playing : undefined}
-        aria-expanded={available ? undefined : panelOpen}
-        aria-controls={available ? undefined : popoverId}>
+        aria-pressed={!showCard ? playing : undefined}
+        aria-expanded={!showCard ? undefined : panelOpen}
+        aria-controls={!showCard ? undefined : popoverId}>
         {panelOpen ? <X size={16} aria-hidden="true" />
-          : available && playing ? <Pause size={16} aria-hidden="true" />
+          : waiting ? <LoaderCircle className="music-wait" size={16} aria-hidden="true" />
+          : playing ? <Pause size={16} aria-hidden="true" />
           : <Play size={16} aria-hidden="true" />}
       </button>
-      {!available && (
-        <div id={popoverId} className="soundtrack-popover" hidden={!panelOpen}>
-          {panel !== "unused" && (
-            <>
-              <div className="cast-recording-player">
-                {available === null ? <span role="status">配乐加载中…</span> : !interrupted && (
-                  <iframe title="Helpless · Audiomack 官方音频播放器" src={castRecording}
-                    width="100%" height="252" allow="autoplay; encrypted-media" />
-                )}
+      {credits && !available && createPortal(
+        <div className="music-credits">
+          {!showCard && (
+            <a href={recordingLink} target="_blank" rel="noopener noreferrer">
+              Helpless · Phillipa Soo <span>SoundCloud ↗</span>
+            </a>
+          )}
+          {!showCard && (
+            <div className="music-source">
+              <button type="button" aria-expanded={expanded} aria-controls={popoverId}
+                onClick={() => setExpanded(!expanded)}>原曲播放器</button>
+              <div id={popoverId} className="music-source-slot" inert={!expanded}>
+                <iframe ref={frame} title="Helpless · Phillipa Soo · SoundCloud"
+                  src={recordingFrame} width="100%" height="166"
+                  allow="autoplay; encrypted-media" referrerPolicy="no-referrer" />
               </div>
-              {canImport && available === false && (
-                <details className="soundtrack-setup soundtrack-options">
-                  <summary>使用自己的音频</summary>
-                  <SoundtrackImport onImported={() => {
-                    ++statusVersion.current;
-                    setAvailable(true);
-                    setNotice("");
-                    setPanel("unused");
-                    trigger.current?.focus();
-                  }} />
-                </details>
-              )}
-            </>
+            </div>
+          )}
+          {canImport && available === false && (
+            <details className="soundtrack-options">
+              <summary>使用自己的音频</summary>
+              <SoundtrackImport onImported={() => {
+                ++statusVersion.current;
+                wanted.current = false;
+                setWaiting(false);
+                setPlaying(false);
+                setAvailable(true);
+                setNotice("");
+                setPanel("unused");
+                trigger.current?.focus();
+              }} />
+            </details>
+          )}
+        </div>, credits)}
+      {showCard && (
+        <div id={popoverId} className="soundtrack-popover" hidden={!panelOpen}>
+          {panel !== "unused" && !interrupted && (
+            <div className="cast-recording-player">
+              <span>连接原曲失败，请轻点下方播放。</span>
+              <iframe title="Helpless · Audiomack 官方音频播放器" src={castRecording}
+                width="100%" height="252" allow="autoplay; encrypted-media" />
+            </div>
           )}
         </div>
       )}
@@ -191,7 +267,7 @@ export default function DailyTrackPlayer({
           }
         }}
         onError={() => {
-          if (wanted.current) {
+          if (available && wanted.current) {
             wanted.current = false;
             setPlaying(false);
             setNotice("暂时无法播放，轻点可重试。");
