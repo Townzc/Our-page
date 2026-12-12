@@ -21,7 +21,7 @@ export default function DuoEntry() {
   return (
     <a href="#today/duo" className="duo-entry">
       <canvas width={69} height={38} aria-hidden="true" ref={preview} />
-      <span><strong>奔向你</strong><small>双人像素闯关 · 同屏或异地联机</small></span>
+      <span><strong>奔向你</strong><small>双人像素闯关 · 6 章 18 站 · 同屏或异地联机</small></span>
       <ArrowRight size={19} aria-hidden="true" />
     </a>
   );

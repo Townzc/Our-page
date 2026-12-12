@@ -26,7 +26,7 @@ export const GET = (request: Request) =>
     // A capability for ephemeral game packets only. Never send profile, album,
     // session, or letter data over this non-persistent Broadcast channel.
     const topic = createHmac("sha256", process.env.SUPABASE_SECRET_KEY!)
-      .update(["our-atlas/duo/v1", process.env.OUR_PAGE_MEMBER_A_ID, process.env.OUR_PAGE_MEMBER_B_ID].join(":"))
+      .update(["our-atlas/duo/v2", process.env.OUR_PAGE_MEMBER_A_ID, process.env.OUR_PAGE_MEMBER_B_ID].join(":"))
       .digest("hex");
     const address = new URL("/realtime/v1/websocket", process.env.SUPABASE_URL);
     address.protocol = "wss:";

@@ -1,79 +1,37 @@
 // Pixel postcards. Paint the many small architectural details only once per city.
-type Context = CanvasRenderingContext2D;
-type Point = [number, number];
+import { brush, random, type Context } from "./brush";
+import { landmark, animatePlace } from "./landmarks";
+import type { Scene } from "./routes";
 const width = 480, height = 270;
 const { round, sin, cos, PI } = Math;
-const postcards = new Map<number, HTMLCanvasElement>();
+const postcards = new Map<Scene, HTMLCanvasElement>();
 
-function random(seed: number) {
-  return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-}
-
-function blend(a: string, b: string, t: number) {
-  const rgb = [1, 3, 5].map(i => {
-    const value = parseInt(a.slice(i, i + 2), 16);
-    return round(value + (parseInt(b.slice(i, i + 2), 16) - value) * t);
-  });
-  return "rgb(" + rgb.join(",") + ")";
-}
-
-function brush(c: Context) {
-  function rect(color: string, x: number, y: number, w = 1, h = 1) {
-    c.fillStyle = color;
-    c.fillRect(round(x), round(y), round(w), round(h));
-  }
-  function line(color: string, x: number, y: number, u: number, v: number) {
-    const steps = Math.max(1, round(Math.max(Math.abs(x - u), Math.abs(y - v))));
-    for (let i = 0; i <= steps; i++) rect(color, x + (u - x) * i / steps, y + (v - y) * i / steps);
-  }
-  function oval(color: string, x: number, y: number, rx: number, ry = rx) {
-    for (let dy = -ry; dy <= ry; dy++) {
-      const dx = round((rx + .25) * Math.sqrt(1 - (dy / (ry + .25)) ** 2));
-      rect(color, x - dx, y + dy, dx * 2 + 1);
-    }
-  }
-  function poly(color: string, points: Point[]) {
-    const ys = points.map(p => p[1]);
-    for (let y = Math.min(...ys); y < Math.max(...ys); y++) {
-      const xs: number[] = [];
-      points.forEach(([x1, y1], i) => {
-        const [x2, y2] = points[(i + 1) % points.length];
-        if ((y1 > y) !== (y2 > y)) xs.push(x1 + (x2 - x1) * (y - y1) / (y2 - y1));
-      });
-      xs.sort((a, b) => a - b);
-      for (let i = 1; i < xs.length; i += 2) rect(color, xs[i - 1], y, xs[i] - xs[i - 1] + 1);
-    }
-  }
-  function wash(y: number, bottom: number, colors: string[]) {
-    for (let j = y; j < bottom; j += 2) {
-      const t = (j - y) / (bottom - y) * (colors.length - 1);
-      const i = Math.floor(t);
-      rect(blend(colors[i], colors[i + 1], t - i), 0, j, width, 2);
-    }
-  }
-  return { rect, line, oval, poly, wash };
-}
-
+// Four palettes from the original postcards, plus jade, afternoon and indigo.
 const skies = [
   ["#706ba5", "#c78db3", "#ffacab", "#ffd092", "#ffbd83", "#f49886"],
   ["#535c9e", "#8c83be", "#c48ec0", "#fbaec0", "#ffd1a8", "#fc9496"],
   ["#408fb5", "#69bbd2", "#92d5db", "#ffdeae", "#ffae82", "#ff987a"],
   ["#191943", "#292657", "#434077", "#81548c", "#c96891", "#f09a90"],
+  ["#418297", "#67afae", "#a7d5be", "#ffe2ae", "#f8bc83"],
+  ["#668ace", "#b6c9ee", "#ffdbbc", "#ffaf85", "#d77879"],
+  ["#151c46", "#233b73", "#365d93", "#4e939b", "#7c97ab"],
 ];
 const clouds = [
   ["#bb77a0", "#ed89a0", "#ffaaa3", "#ffd092"],
   ["#886392", "#bd78ac", "#fa98b4", "#ffc9bc"],
   ["#86b6d1", "#c9d6e5", "#ffeecc", "#fff9d9"],
   ["#3e3467", "#64427e", "#955289", "#d47799"],
+  ["#85bdae", "#a8d7c3", "#ffe9bd", "#fff8ce"],
+  ["#b69bc7", "#e7bcce", "#ffddc1", "#fff4d9"],
+  ["#222954", "#314675", "#3b6186", "#7392ae"],
 ];
 
 function sky(c: Context, stage: number, rand: () => number) {
   const { rect, oval, wash } = brush(c);
   const [shadow, mid, edge, rim] = clouds[stage];
-  const island = stage === 2;
-  const evening = stage === 0 || island;
-  const sx = [274, 191, 223, 333][stage], sy = [84, 70, 111, 40][stage];
-  const radius = [19, 13, 24, 11][stage];
+  const evening = [0,2,4,5].includes(stage);
+  const sx = [274, 191, 223, 333, 119, 369, 133][stage], sy = [84, 70, 111, 40, 77, 66, 46][stage];
+  const radius = [19, 13, 24, 11, 15, 18, 13][stage];
   wash(0, 190, skies[stage]);
   for (let r = 110; r > radius; r -= 4) {
     oval(evening ? "#fffaa008" : "#ffdbeb04", sx, sy, r);
@@ -81,7 +39,7 @@ function sky(c: Context, stage: number, rand: () => number) {
   for (let i = 0; i < 90; i++) {
     const x = rand() * width;
     const y = rand() * 100;
-    if (stage !== 2 && y < 55 && Math.abs(x - sx) > 18) rect("#fff4db99", x, y);
+    if (!evening && y < 55 && Math.abs(x - sx) > 18) rect("#fff4db99", x, y);
   }
   if (evening) {
     oval("#fff6c6", sx, sy, radius);
@@ -385,23 +343,68 @@ function palm(c: Context, rand: () => number, flip: boolean) {
   c.restore();
 }
 
-const waterlines = [195, 190, 172, 195];
-function postcard(stage: number) {
+const tones: Record<Scene, number> = {
+  river: 0, train: 4, quay: 1, tower: 4, twins: 3, palace: 6,
+  wukang: 5, garden: 0, bund: 1, square: 5, kl: 1, petronas: 6,
+  lagoon: 4, beach: 2, fireflies: 6, tree: 3, cable: 0, fireworks: 3,
+};
+function waterline(scene: Scene) {
+  return scene === "bund" ? 190 : scene === "beach" ? 172 : 195;
+}
+function postcard(scene: Scene) {
+  const stage = tones[scene];
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const c = canvas.getContext("2d")!;
   const { rect, wash } = brush(c);
-  const rand = random(397 + stage);
+  const rand = random(397 + stage + scene.length);
   sky(c, stage, rand);
-  if (stage === 2) shore(c, rand);
-  else city(c, stage, rand);
-  const start = waterlines[stage];
+  if (scene === "beach") shore(c, rand);
+  else if (scene === "river" || scene === "fireworks" || scene === "bund") city(c, stage, rand);
+  else landmark(c, scene, rand);
+  if (scene === "tree" || scene === "wukang" || scene === "square" || scene === "train") {
+    const night = scene === "tree";
+    wash(195,270,night ? ["#72618a","#322946"] : ["#bd8991","#836b87","#5a5379"]);
+    for (let i=0;i<6;i++) {
+      const y=196+i*i*2.5;
+      rect("#37264666",0,y,480);
+      for(let x=-16;x<480;x+=14+i*7) {
+        const u=x+(i%2)*9;
+        rect("#ffffff17",u,y+1,12+i*7,1);
+        rect("#ffdcbc33",u,y,1,4+i*3);
+      }
+    }
+    const {line, oval}=brush(c);
+    if (scene==="wukang" || scene==="train") {
+      for(let i=-4;i<=4;i++) {
+        const x=240+i*88;
+        line("#ffe3b191",240+i*38,211,x,223);
+        for(let j=0;j<7;j++)rect("#fff2d678",x+j*2,226+j*3,45,2);
+      }
+      rect("#fdd3a878",0,248,480,2);
+    }
+    if(night)for(let i=0;i<530;i++){
+      const y=rand()*62;
+      rect("#ffd49759",240+(rand()-.5)*(188-y),198+y,2+rand()*6);
+    }
+    for (const x of [37,78,402,443]) {
+      rect("#39284b",x-2,144,5,60);
+      oval("#ffbd7824",x,145,14);
+      oval("#643855",x,145,6);oval("#ffe5a4",x,145,5);
+      rect("#39284b",x-5,202,11,4);
+    }
+    return canvas;
+  }
+  const start = waterline(scene);
   const palettes = [
     ["#e99287", "#89678c", "#504e79"],
     ["#ee9caa", "#716195", "#423f77"],
     ["#e79589", "#899fad", "#3685a0", "#29557b"],
     ["#74669b", "#48346a", "#182649"],
+    ["#8ccbb6", "#458a94", "#234864"],
+    ["#f3ba9a", "#aa7997", "#595374"],
+    ["#366291", "#243f73", "#121a40"],
   ];
   wash(start, 270, palettes[stage]);
   for (let y = start; y < height; y++) {
@@ -423,7 +426,7 @@ function postcard(stage: number) {
     }
     c.globalAlpha = 1;
   }
-  const sx = [274, 287, 223, 152][stage];
+  const sx = [274, 287, 223, 152, 119, 369, 137][stage];
   for (let i = 0; i < 240; i++) {
     const d = rand() * (height - start);
     const x = sx + (rand() - .5) * (15 + d * 1.5) * rand();
@@ -433,7 +436,7 @@ function postcard(stage: number) {
     palm(c, rand, false);
     palm(c, rand, true);
   }
-  if (stage === 0 || stage === 3) {
+  if (scene === "river" || scene === "fireworks") {
     for (let k = 0; k < 2; k++) {
       for (let x = 0; x < 185; x++) rect("#523254", x, cable(x) + k * 2);
     }
@@ -444,12 +447,14 @@ function cable(x: number) {
   return 7 + .68 * x - .001 * x * x;
 }
 
-function animate(c: Context, stage: number, time: number) {
+function animate(c: Context, scene: Scene, time: number) {
+  const stage = tones[scene];
   const { rect, line, poly } = brush(c);
-  const y0 = waterlines[stage];
+  const y0 = waterline(scene);
   const rand = random(442);
   const ink = "#41344e";
-  for (let i = 0; i < 95; i++) {
+  const pavement = ["tree","wukang","square","train"].includes(scene);
+  for (let i = 0; !pavement && i < 95; i++) {
     const x = rand() * 480, y = y0 + rand() * (height - y0);
     const pulse = sin(time * 2 + i * 41);
     if (pulse > .15) rect(pulse > .8 ? "#fff1b898" : "#ffecc754", x + pulse * 2, y, 2 + pulse * 5);
@@ -466,7 +471,7 @@ function animate(c: Context, stage: number, time: number) {
       }
     }
   }
-  if (stage === 0 || stage === 3) {
+  if (scene === "river" || scene === "fireworks") {
     const x = round(90 + 73 * sin(time * .085 - .56));
     const y = round(cable(x));
     rect(ink, x - 3, y - 1, 7, 4);
@@ -479,7 +484,7 @@ function animate(c: Context, stage: number, time: number) {
       rect("#533954", x + j, y + 9, 5, 5);
       rect("#ffc77b", x + j + 1, y + 9, 4, 4);
     }
-  } else {
+  } else if (["bund","beach","quay","lagoon"].includes(scene)) {
     const x = round(150 + sin(time * .08) * 75), y = round(y0 + 15 + sin(time * 1.8));
     rect(ink, x, y - 36, 1, 36);
     poly("#ffeca9", [[x + 2, y - 34], [x + 16, y - 5], [x + 2, y - 5]]);
@@ -487,7 +492,8 @@ function animate(c: Context, stage: number, time: number) {
     poly(ink, [[x - 18, y - 3], [x + 20, y - 3], [x + 13, y + 2], [x - 12, y + 2]]);
     rect("#fff6c3", x - 10 + sin(time) * 3, y + 2, 33);
   }
-  if (stage !== 3) {
+  animatePlace(c,scene,time);
+  if (stage !== 3 && stage !== 6) {
     for (let j = 0; j < 5; j++) {
       const x = round((time * 5 + 180) % 550 - 30 + j * 10);
       const y = round(45 + Math.abs(j - 2) * 4 + sin(j + time * .5) * 3);
@@ -496,7 +502,7 @@ function animate(c: Context, stage: number, time: number) {
       line(ink, x + 3, y + flap, x + 1, y - 1);
       rect(ink, x, y);
     }
-  } else {
+  } else if (scene === "fireworks") {
     for (let i = 0; i < 3; i++) {
       const t = ((time + i * 1.4 + 3.67) % 4.2) / 2.4;
       if (t >= 1) continue;
@@ -519,15 +525,21 @@ function animate(c: Context, stage: number, time: number) {
   }
 }
 
-export function drawScenery(ctx: Context, level: number, time: number) {
-  let scene = postcards.get(level);
+// Keep the full illustration on the menu. During play, pan a smaller
+// window across it so the skyline never repeats at either screen edge.
+export function drawScenery(ctx: Context, place: Scene, time: number, progress?: number) {
+  let scene = postcards.get(place);
   if (!scene) {
-    scene = postcard(level);
-    postcards.set(level, scene);
+    scene = postcard(place);
+    postcards.set(place,scene);
   }
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  if (progress !== undefined) {
+    ctx.translate(-round(progress * 48), -8);
+    ctx.scale(1.1, 1.1);
+  }
   ctx.drawImage(scene, 0, 0);
-  animate(ctx, level, time);
+  animate(ctx,place,time);
   ctx.restore();
 }

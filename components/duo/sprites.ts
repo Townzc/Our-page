@@ -164,3 +164,45 @@ export function drawSprite(
   if (cheer || fall) raised[who](ctx, 1, 15 + bob, 4);
   ctx.restore();
 }
+
+// The last postcard has one shared silhouette. Her sleeve crosses in front
+// of his shirt, his arm rests over her shoulder, and both feet stay planted.
+const embrace = pixels([
+  "...####.......####.....",
+  "..#wasa#.....#nain#....",
+  ".#wwwww###..#nfffnn#...",
+  ".#vwwwwwww##nnfffnn#...",
+  ".#assssssssssssha#n#...",
+  "..#aasssssssssaa#nn#...",
+  "..#vww#######iiinnn#...",
+  "..#ww#asssffinnnnn#....",
+  "..#vvvaassffnnnnn#.....",
+  "..#vvv######fppff#.....",
+  "..########.#######.....",
+]);
+const pony = pixels([
+  "#cbccb#", "#cbccb#", "#ccbcb#", "#bcccb#", "#bbcb#", "#bbb#", "#bb#", "##",
+]);
+
+export function drawHug(ctx: CanvasRenderingContext2D, x: number, feet: number, time: number) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(feet)-32);
+  const bob = Math.round((Math.sin(time*3.4)+1)/2);
+  legs[0](ctx,-10,25,-1);
+  legs[0](ctx,-5,25);
+  ctx.save();
+  ctx.scale(-1,1);
+  legs[1](ctx,-9,25,-1);
+  legs[1](ctx,-4,25);
+  ctx.restore();
+  pony(ctx,8,16+bob,-1);
+  embrace(ctx,-11,16+bob);
+  heads[0](ctx,-20,-2+bob);
+  smile(ctx,-12,9+bob);
+  ctx.scale(-1,1);
+  heads[1](ctx,-19,1+bob);
+  smile(ctx,-11,11+bob);
+  glasses(ctx,-13,9+bob);
+  bow(ctx,-18,7+bob);
+  ctx.restore();
+}

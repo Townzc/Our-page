@@ -1,6 +1,10 @@
 import { drawScenery } from "./scenery";
-import { drawSprite } from "./sprites";
-import { allHearts, bridgeOpen, point, position, stages, type Tile, type World } from "./game";
+import { drawHug, drawSprite } from "./sprites";
+import {
+  cloud, collected, gear, locked, pulse, ready, shielded, solid, surface, type World,
+} from "./game";
+import type { Tile } from "./routes";
+import { rain, reward } from "./goods";
 
 type Ctx = CanvasRenderingContext2D;
 const ink = "#271d3b", cream = "#fff2c3";
@@ -36,8 +40,8 @@ function flowers(c: Ctx, x: number, y: number, color: string) {
 }
 
 function island(c: Ctx, x: number, y: number, w: number, level: number, depth: number) {
-  const sand = level === 2;
-  const night = level === 3;
+  const sand = level === 4;
+  const night = level === 5;
   r(c, ink,x+2,y-1,w-4,depth+3);
   r(c, ink,x,y+1,w,depth-1);
   r(c,"#64405c",x+2,y+3,w-4,depth-4);
@@ -79,13 +83,18 @@ function lamp(c: Ctx, x:number,y:number, t:number) {
   c.fillStyle=g; c.fillRect(x-22,y-55,44,44);
 }
 
-function platform(c: Ctx, tile: Tile, world: World, time: number) {
-  const {y, w} = tile, x = Math.round(position(tile, world.time));
-  if (tile.bridge && !bridgeOpen(world)) {
-    for (let i=0; i<w; i+=8) r(c,"#fff8cab5",x+i,y,4,2);
+function platform(c: Ctx, tile: Tile, world: World) {
+  const time=world.time, {kind,w}=tile;
+  const p=surface(tile,time),mid=Math.round(p.x), x=Math.round(p.x-w/2), y=Math.round(p.y);
+  if (!solid(tile,time,world.lights)) {
+    for(let i=0;i<w;i+=7) {
+      r(c,ink,x+i,y-1,5,3);
+      r(c,kind==="pulse"?"#9adff3":"#ffda7e",x+i,y,5);
+    }
+    if(kind==="pulse")r(c,"#b1eefe",x,y+5,w*(pulse(tile,time)-2.35)/1.25,2);
     return;
   }
-  if (tile.move) {
+  if (kind==="buoy") {
     r(c,ink,x,y-1,w,5);
     r(c,ink,x+4,y+4,w-8,5);
     r(c,ink,x+8,y+9,w-16,3);
@@ -93,7 +102,18 @@ function platform(c: Ctx, tile: Tile, world: World, time: number) {
     r(c,"#bf4860",x+8,y+6,w-16,4);
     r(c,"#ffed9a",x+1,y,w-2,2);
     for (let i=10;i<w;i+=9) r(c,cream,x+i,y+4,2,2);
-  } else if (tile.bridge) {
+  } else if (kind==="pulse" || kind==="lift") {
+    const cycle=pulse(tile,time);
+    const glow=kind==="lift"?"#96efcf":cycle>1.71?"#ff718a":"#d1ebff";
+    r(c,ink,x,y-1,w,10);
+    r(c,glow,x+2,y,w-4,3);
+    r(c,"#70537e",x+2,y+3,w-4,4);
+    if(kind==="pulse") r(c,glow,x+2,y+5,(w-4)*(1-cycle/2.35),2);
+    else for(const dir of [-1,1]) {
+      for(let j=0;j<4;j++) r(c,glow,mid+dir*j,y+3+j,2);
+      for(let j=0;j<tile.travel*2;j+=7)r(c,"#dbffed8c",x+(dir<0?2:w-4),tile.y-tile.travel+j,2,3);
+    }
+  } else if (kind==="gate") {
     r(c,ink,x,y-1,w,10);
     for (let i=1;i<w-3;i+=6) {
       r(c,"#b97055",x+i,y,5,7);
@@ -102,20 +122,29 @@ function platform(c: Ctx, tile: Tile, world: World, time: number) {
     }
   } else island(c,x,y,w,world.level,y>=219 ? 270-y : 13);
 
-  const mid = Math.round(x+w/2);
-  if (tile.switch) {
-    const on = !!(world.lights & tile.switch);
-    const dy = on ? 2 : 6;
-    r(c,ink,mid-14,y-dy-1,28,dy+2);
-    r(c,on?"#53edbd":"#ffaf43",mid-12,y-dy,24,dy);
-    r(c,cream,mid-11,y-dy,22);
-    if (!on) for (let i=0; i<4; i++) {
+  if(kind==="lamp") {
+    lamp(c,mid,y,time);
+    for(let i=0;i<2;i++)if(world.players[i].lamp===world.section.tiles.indexOf(tile))heart(c,mid+(i?10:-10),y-21);
+  }
+  if (kind==="left"||kind==="right"||kind==="couple") {
+    const active=world.players.some(p=>world.section.tiles[p.floor]===tile && Math.abs(p.x-mid)<w/2-2);
+    const latched = world.lights === locked;
+    const size = kind === "couple" ? 42 : Math.round(w/2)-4;
+    const dy = latched ? 2 : active ? 4 : 6;
+    r(c,ink,mid-size-2,y-dy-1,size*2+4,dy+2);
+    r(c,latched ? "#53edbd" : active ? "#ffe771" : "#ffaf43",mid-size,y-dy,size*2,dy);
+    r(c,cream,mid-size+1,y-dy,size*2-2);
+    if(kind==="couple"){
+      heart(c,mid-10,y-15);heart(c,mid+10,y-15);
+    }
+    if(!latched && world.charge) r(c,"#53edbd",mid-size,y-2,Math.round(size*2*world.charge),3);
+    if (!latched && !active && kind!=="couple") for (let i=0; i<4; i++) {
       const yy = y - 11 - i + Math.sin(time * 5) * 2;
       r(c,ink,mid-i-1,yy-1,4,4); r(c,ink,mid+i-1,yy-1,4,4);
       r(c,"#ffdb62",mid-i,yy,2,2); r(c,"#ffdb62",mid+i,yy,2,2);
     }
   }
-  if (tile.spring) {
+  if (kind==="spring") {
     for(let i=0;i<3;i++) r(c,cream,mid-8+i%2*3,y-2-i*2,14,1);
     r(c,ink,mid-13,y-10,26,5);
     r(c,"#fe597a",mid-12,y-9,24,3);
@@ -149,7 +178,7 @@ function letter(c: Ctx,x:number,y:number,ready:boolean) {
   else { r(c,"#986066",x-2,y,4,4); r(c,"#ffb878",x-1,y,2,2); }
 }
 
-function cover(c: Ctx, level: number, t:number, won:boolean) {
+function cover(c: Ctx, level: number, t:number, won:boolean, finale:boolean, wonFor:number) {
   const y = won ? 190 : 176;
   for(let i=0;i<13;i++) {
     const x = 134+i*18;
@@ -166,47 +195,141 @@ function cover(c: Ctx, level: number, t:number, won:boolean) {
     flowers(c,333-i*5,y,i%2?"#fff9c8":"#ffabbc");
   }
   c.save(); c.scale(2,2);
-  const gap = won?10:15;
-  drawSprite(c,0,120-gap,y/2,1,won?"cheer":"idle",t);
-  drawSprite(c,1,120+gap,y/2,-1,won?"cheer":"idle",t);
+  const hugging = finale && wonFor >= .84;
+  if (hugging) {
+    drawHug(c,120,y/2,t);
+  } else {
+    const gap = finale ? 10 + Math.round(20*(1-wonFor/.84)**1.4) : won ? 10 : 15;
+    const pose = finale ? "walk" : won ? "cheer" : "idle";
+    drawSprite(c,0,120-gap,y/2,1,pose,t);
+    drawSprite(c,1,120+gap,y/2,-1,pose,t);
+  }
   c.restore();
-  heart(c,240,y-67+Math.sin(t*3)*3,2);
+  if (hugging) {
+    for (const side of [-1,1]) {
+      const up = (t*.65 + side*.25 + 1)%1;
+      if (up<.86) heart(c,240+side*(46+6*Math.sin(up*4)),y-40-up*37);
+    }
+  }
+  heart(c,240,y-(hugging?77:67)+Math.sin(t*3)*3,2);
   for(let i=0;i<26;i++) {
     const x=105+i*97%270, yy=y- (i*34+t*9)%70;
     if(Math.sin(i*6.6+t*2)>.25) star(c,x,yy,i%2);
   }
 }
 
-export function paint(c: Ctx, world: World, t:number, postcard:boolean, won:boolean) {
-  const stage = stages[world.level];
-  c.imageSmoothingEnabled = false;
-  drawScenery(c,world.level,t);
-  if (postcard) { cover(c,world.level,t,won); return; }
-  for (const tile of stage.tiles) platform(c,tile,world,t);
-  const goal = stage.tiles[stage.goal], center = Math.round(goal.x+goal.w/2);
-  const ready = world.hearts === allHearts(world);
-  if (!goal.bridge || bridgeOpen(world)) {
-    letter(c,center,goal.y-56+Math.sin(t*3)*2,ready);
-    if (ready) {
-      r(c,"#ffeba55c", center-30,goal.y-1,60,2);
-      for(let i=0; i<8; i++) star(c,center-26+i*7,goal.y-((i*17+t*22)%46),i%2);
+// The seam opens only when both avatars no longer fit in one comfortable view.
+// A half follows the runner on that side and merges at the same world pixel.
+export function cameras(world:World) {
+  const [a,b]=world.players;
+  const mid=(a.x+b.x)/2-215;
+  const offset=Math.max(0,(Math.abs(a.x-b.x)-238)/2);
+  const clamp=(x:number)=>Math.round(Math.min(world.section.width-480,Math.max(0,x)));
+  return [clamp(mid-offset),clamp(mid+offset)];
+}
+export type Spark = { x:number; y:number; vx:number; vy:number; life:number; color:string; screen:boolean };
+function particles(c:Ctx, dust:Spark[], screen:boolean) {
+  for(const d of dust)if(d.screen===screen)r(c,d.color,d.x,d.y,2,2);
+}
+
+function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
+  const {tiles,barrier,goal,storms}=w.section;
+  const visible=(x:number)=>x>=offset-110&&x<offset+590;
+  for(const tile of tiles)if(visible(tile.x))platform(c,tile,w);
+  if(!w.lights && visible(barrier)) {
+    const y=tiles.find(tile=>tile.kind==="gate")!.y-45;
+    for(let v=0;v<268;v+=8) {
+      r(c,"#341c5077",barrier-2,v,4,5);
+      r(c,"#ffda8b",barrier-1,v,2,5);
+    }
+    r(c,ink,barrier-5,y-10,11,11);r(c,cream,barrier-3,y-8,7,9);
+    r(c,ink,barrier-2,y-6,5,6);
+    r(c,ink,barrier-8,y-3,17,13);r(c,"#ffc366",barrier-6,y-2,13,10);
+    r(c,ink,barrier-1,y+1,3,3);r(c,ink,barrier,y+3,1,3);
+  }
+  if(visible(goal.x)) {
+    const open=ready(w),x=Math.round(goal.x),y=goal.y;
+    letter(c,x,y-54+Math.sin(time*3)*2,open);
+    r(c,ink,x-40,y-4,81,5);r(c,open?"#fff09c":"#9c7d9e",x-39,y-3,79,2);
+    if (open) {
+      for(let i=0; i<10; i++) star(c,x-36+i*8,y-((i*17+time*22)%46),i%2);
+      if(w.together)r(c,"#8ff5ed",x-39,y-6,79*w.together/.46,3);
     }
   }
-  stage.hearts.forEach((loc,i)=>{
-    if (world.hearts & (1<<i) || (stage.tiles[loc[0]].bridge && !bridgeOpen(world))) return;
-    const {x,y}=point(stage,loc,world.time);
-    const bob = y-24+Math.sin(t*3+i)*2;
-    heart(c,x,bob);
-    star(c,x+8,bob-4,Math.sin(t*5+i)>0?1:0);
-  });
-  const [a,b]=world.players;
-  const close = Math.abs(a.x-b.x)<20 && Math.abs(a.y-b.y)<22;
-  world.players.forEach((p,id)=>{
+  for(const tile of tiles){
+    if (!visible(tile.x) || !tile.prize || collected(w,tile) || (tile.kind==="gate" && !w.lights))continue;
+    const {x,y}=surface(tile,w.time), bob=y-24+Math.sin(time*3+tile.x)*2;
+    if (tile.prize==="heart") heart(c,x,bob);
+    else {
+      reward(c,tile.prize,w.level,x,bob);
+      if(tile.prize==="stamp") {
+        for(let i=0;i<3;i++)star(c,x+12*Math.cos(time*2+i*2.1),bob+11*Math.sin(time*2+i*2.1),1);
+      }
+    }
+    star(c,x+9,bob-6,Math.sin(time*5+tile.x)>0?1:0);
+  }
+  for(const hazard of storms) {
+    const {x,y}=cloud(hazard,w.time);
+    if(visible(x))rain(c,Math.round(x),Math.round(y),time);
+  }
+}
+
+function actors(c:Ctx,w:World,t:number){
+  const [a,b]=w.players;
+  const close=Math.abs(a.x-b.x)<21 && Math.abs(a.y-b.y)<25;
+  w.players.forEach((p,id)=>{
     if (p.respawn>0) return;
-    const x=Math.round(p.x)+(close ? (id?8:-8) : 0),y=Math.round(p.y);
-    if (p.floor>=0) r(c,"#301e4f88",x-7,y,14,2);
-    const pose = p.floor === -1 ? (p.vy>0?"fall":"rise") : Math.abs(p.vx)>10?"walk":"idle";
-    drawSprite(c,id===0?0:1,x,y,p.face,pose,t);
-    if(y>48 && !(p.floor===stage.goal && Math.abs(p.x-center)<15)) marker(c,x,y,id);
+    const side=id===0?0:1;
+    const x=Math.round(close?(a.x+b.x)/2+(id?10:-10):p.x), y=Math.round(p.y);
+    if (p.floor>=0) r(c,"#301e4f88",x-7,y-1,14,2);
+    if (shielded(w,p) || p.immune>0) {
+      c.save();
+      c.globalAlpha=p.immune>0?.65+.3*Math.cos(t*23):.8;
+      for(let i=0;i<96;i++){
+        const rad=i*Math.PI/48;
+        r(c,i<53?"#74f8ed":"#fffde1",x+Math.cos(rad)*16,y-16+Math.sin(rad)*18,1,2);
+      }
+      c.restore();
+    }
+    if(p.trail>0) {
+      for(const dir of [-1,1])for(let i=0;i<5;i++){
+        r(c,i%2?"#81eafc":"#fff3ce",x+dir*(8+i*2),y-i*2+(1-p.trail*4)*8,3,2);
+      }
+    }
+    const pose=p.floor===-1?(p.vy>0?"fall":"rise"):Math.abs(p.vx)>10?"walk":"idle";
+    drawSprite(c,side,x,y,p.face,pose,t);
+    if(y>49 && p.floor!==w.section.tiles.length-1) marker(c,x,y,id);
+    if(p.floor===-1) {
+      const n=(w.items & gear.wing?3:2)-Math.max(p.jumps,1);
+      for(let i=0;i<n;i++) star(c,x-3*(n-1)+i*6,y+5,1);
+    }
   });
+}
+
+export function paint(c:Ctx,w:World,t:number,postcard:boolean,won:boolean,dust:Spark[] = [],wonFor=Infinity) {
+  c.imageSmoothingEnabled=false;
+  if (postcard) {
+    drawScenery(c,w.section.scene,t);
+    cover(c,w.level,t,won,won && w.section.scene==="fireworks",wonFor);
+  } else {
+    const [left,right]=cameras(w);
+    const pane=(offset:number,x:number,width:number)=>{
+      c.save();
+      c.beginPath(); c.rect(x,0,width,270); c.clip();
+      drawScenery(c,w.section.scene,t,offset/(w.section.width-480));
+      r(c,"#1c0d3726",0,0,480,270);
+      c.translate(-offset,0);
+      sceneryItems(c,w,t,offset);
+      actors(c,w,t);
+      particles(c,dust,false);
+      c.restore();
+    };
+    if (left===right) pane(left,0,480);
+    else {
+      pane(left,0,240);pane(right,240,240);
+      r(c,ink,238,0,4,270);
+      for(let y=3;y<270;y+=8)r(c,"#ffd5a8",239,y,2,4);
+    }
+  }
+  particles(c,dust,true);
 }

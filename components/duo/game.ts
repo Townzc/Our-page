@@ -1,179 +1,200 @@
+import type { Pickup, Section, Stage, Storm, Tile } from "./routes";
+
 export type Side = 0 | 1;
-export type Input = { left: boolean; right: boolean; jump: boolean };
-export type Tile = {
-  x: number; y: number; w: number;
-  move?: number; bridge?: boolean; switch?: number; spring?: boolean;
-};
-type Point = [platform: number, offset: number];
-type Stage = {
-  title: string; hint: string; caption: string;
-  tiles: Tile[]; spawns: [Point, Point]; hearts: Point[]; goal: number;
-};
+export type Input = { left: boolean; right: boolean; jump: boolean; down: boolean };
+export const blankInput = (): Input => ({ left: false, right: false, jump: false, down: false });
+export type Sound = "jump" | "spring" | "heart" | "water" | "light" | "win" | "start" |
+  "double" | "item" | "stamp" | "checkpoint" | "bubble" | "storm";
+export type Effect = (sound: Sound, x: number, y: number) => void;
 
-export const stages: Stage[] = [
-  {
-    title: "重庆 · 江风初遇", hint: "收集爱心，一起到信封下碰头", caption: "山城这么大，偏偏就遇见了你。",
-    tiles: [
-      { x: 0, y: 222, w: 90 }, { x: 113, y: 187, w: 62 },
-      { x: 200, y: 153, w: 80 },
-      { x: 305, y: 187, w: 62 }, { x: 390, y: 222, w: 90 },
-    ],
-    spawns: [[0, 40], [4, 50]], hearts: [[1, 31], [2, 40], [3, 31]], goal: 2,
-  },
-  {
-    title: "上海 · 两岸来信", hint: "一人踩住左上开关，另一人过桥点亮右侧开关",
-    caption: "在上海看了那么多画，还是最喜欢江边那张合照。",
-    tiles: [
-      { x: 0, y: 231, w: 96 }, { x: 108, y: 195, w: 76 },
-      { x: 40, y: 155, w: 53 }, { x: 105, y: 113, w: 62, switch: 1 },
-      { x: 204, y: 200, w: 97, bridge: true },
-      { x: 320, y: 179, w: 54, switch: 2 }, { x: 393, y: 143, w: 87 },
-    ],
-    spawns: [[0, 25], [0, 63]], hearts: [[2, 26], [4, 48], [6, 44]], goal: 6,
-  },
-  {
-    title: "亚庇 · 落日航线", hint: "搭上小船，踩弹簧跳到高处汇合",
-    caption: "和你在海边等日落的时候，真想让太阳再慢一点。",
-    tiles: [
-      { x: 0, y: 219, w: 71 }, { x: 109, y: 197, w: 50, move: 26 },
-      { x: 192, y: 181, w: 96, spring: true },
-      { x: 321, y: 197, w: 50, move: -26 }, { x: 409, y: 219, w: 71 },
-      { x: 196, y: 88, w: 88 },
-    ],
-    spawns: [[0, 30], [4, 41]], hearts: [[1, 25], [3, 25], [5, 44]], goal: 5,
-  },
-  {
-    title: "重庆 · 万家灯火", hint: "分头点亮两端开关，再回到最高处相见",
-    caption: "下次见面，让我好好抱抱你。",
-    tiles: [
-      { x: 190, y: 245, w: 100 },
-      { x: 108, y: 210, w: 54, move: 10 }, { x: 0, y: 172, w: 72 },
-      { x: 92, y: 134, w: 67 }, { x: 0, y: 96, w: 63, switch: 1 },
-      { x: 318, y: 210, w: 54, move: -10 }, { x: 408, y: 172, w: 72 },
-      { x: 321, y: 134, w: 67 }, { x: 417, y: 96, w: 63, switch: 2 },
-      { x: 199, y: 96, w: 82, bridge: true },
-    ],
-    spawns: [[0, 31], [0, 69]], hearts: [[2, 36], [4, 31], [6, 36], [8, 32], [9, 41]], goal: 9,
-  },
-];
+export const gear = { blue: 1, pink: 2, wing: 4, magnet: 8, shield: 16 };
+export const count = (bits: number) => bits.toString(2).replaceAll("0", "").length;
+export const closed = 0, pressed = 1, locked = 3;
 
-export type Player = {
-  x: number; y: number; vx: number; vy: number; face: -1 | 1; floor: number;
-  grace: number; buffer: number; respawn: number; jumpHeld: boolean;
-};
+// All times are in seconds. Physics and painting use the same moving geometry.
+export function surface(t: Tile, time: number) {
+  const offset = t.travel * Math.sin(time * 1.65 + t.phase);
+  return { x: t.x + (t.kind === "buoy" ? offset : 0), y: t.y + (t.kind === "lift" ? offset : 0) };
+}
+export function cloud([x,y,dx,dy,speed]: Storm, time: number) {
+  return { x: x + dx * Math.cos(time * speed), y: y + dy * Math.sin(time * speed) };
+}
+export const pulse = (tile: Tile, time: number) => (time + tile.phase) % 3.6;
+export function solid(tile: Tile, time: number, lights: number) {
+  if (tile.kind === "pulse") return pulse(tile, time) < 2.35;
+  return tile.kind !== "gate" || lights !== closed;
+}
 
-export function position(tile: Tile, time: number) {
-  return tile.x + (tile.move || 0) * Math.sin(time * 1.85);
-}
-export function point(stage: Stage, [index, offset]: Point, time: number) {
-  const tile = stage.tiles[index];
-  return { x: position(tile, time) + offset, y: tile.y };
-}
-export function spawn(level: number, id: Side): Player {
-  const stage = stages[level], location = stage.spawns[id];
-  const { x, y } = point(stage, location, 0);
-  return { x, y, face: x < 240 ? 1 : -1, floor: location[0],
-    vx: 0, vy: 0, grace: 0, buffer: 0, respawn: 0, jumpHeld: false };
-}
-export function newWorld(level: number) {
+function spawn(section: Section, side: Side, at = 0) {
+  const tile = section.tiles[at];
   return {
-    level, players: [spawn(level, 0), spawn(level, 1)], time: 0,
-    hearts: 0, lights: 0, together: 0,
+    x: tile.x + (side ? 1 : -1) * (at ? 11 : 20), y: tile.y, vx: 0, vy: 0, face: 1 as 1|-1,
+    floor: at, grace: 0, buffer: 0, jumps: 0, jumpHeld: false, downHeld: false, drop: -1,
+    lamp: at, safe: at, respawn: 0, immune: 0, shieldUsed: false, trail: 0,
+  };
+}
+export type Player = ReturnType<typeof spawn>;
+
+export function newWorld(stage: Stage, leg = 0, stamps = 0, elapsed = 0) {
+  const section = stage.sections[leg];
+  return {
+    level: stage.id, leg, section,
+    players: [spawn(section, 0), spawn(section, 1)], time: 0, elapsed,
+    hearts: 0, lights: section.rule === "path" ? locked : closed, items: 0, stamps,
+    charge: 0, together: 0,
   };
 }
 export type World = ReturnType<typeof newWorld>;
-export type Sound = "jump" | "spring" | "heart" | "water" | "light" | "win" | "start";
-export type Effect = (sound: Sound, x: number, y: number) => void;
-export const blankInput = (): Input => ({ left: false, right: false, jump: false });
-export const allHearts = (world: Pick<World, "level">) => (1 << stages[world.level].hearts.length) - 1;
-export const bridgeOpen = (world: World) => world.level === 1 ? world.lights !== 0 : world.lights === 3;
-export const arrived = (world: World, player: Player) => {
-  const { tiles, goal } = stages[world.level];
-  const tile = tiles[goal];
-  return player.floor === goal && Math.abs(player.x - (tile.x + tile.w / 2)) <= 31;
+export const allHearts = (section: Section) => (1 << section.heartCount) - 1;
+export const ready = (w: World) => w.lights === locked && w.hearts === allHearts(w.section);
+export const arrived = (w: World, p: Player) =>
+  p.floor === w.section.tiles.length - 1 && Math.abs(p.x - w.section.goal.x) <= 41;
+export const shielded = (w: World, p: Player) => !!(w.items & gear.shield) && !p.shieldUsed;
+export const collected = (w: World, tile: Tile) => {
+  const prize = tile.prize;
+  if (!prize) return false;
+  if (prize === "heart") return !!(w.hearts & tile.heart);
+  if (prize === "stamp") return !!(w.stamps & (1 << w.leg));
+  return !!(w.items & gear[prize]);
 };
 
-// One-way platforms. Feet sweep through the floor even on a slow frame.
-function move(world: World, id: Side, input: Input, dt: number, effect: Effect) {
-  const player = world.players[id], stage = stages[world.level];
-  if (player.respawn > 0) {
-    player.respawn -= dt;
-    if (player.respawn <= 0) Object.assign(player, spawn(world.level, id));
-    return;
-  }
-  const direction = Number(input.right) - Number(input.left);
-  const speed = direction * 132;
-  if (direction) player.face = direction > 0 ? 1 : -1;
-  const accel = dt * (player.floor >= 0 ? 1550 : 1050);
-  player.vx += Math.max(-accel, Math.min(accel, speed - player.vx));
-  if (player.floor >= 0) {
-    const tile = stage.tiles[player.floor];
-    player.x += position(tile, world.time) - position(tile, world.time - dt);
-    player.grace = .096;
-  } else player.grace -= dt;
-  player.buffer = input.jump && !player.jumpHeld ? .125 : player.buffer - dt;
-  player.jumpHeld = input.jump;
-  if (player.grace > 0 && player.buffer > 0) {
-    player.vy = -285;
-    player.grace = player.buffer = 0;
-    effect("jump", player.x, player.y);
-  }
-  player.x = Math.min(470, Math.max(10, player.x + player.vx * dt));
-  const before = player.y;
-  player.vy += 660 * dt;
-  player.y += player.vy * dt;
-  player.floor = -1;
-  for (let i = 0; i < stage.tiles.length; i++) {
-    const tile = stage.tiles[i];
-    if ((tile.bridge && !bridgeOpen(world)) || before > tile.y || player.y < tile.y) continue;
-    const x = position(tile, world.time);
-    if (player.x < x - 5 || player.x > x + tile.w + 5) continue;
-    player.y = tile.y;
-    player.floor = i;
-    player.vy = 0;
-    if (tile.spring && Math.abs(player.x - x - tile.w / 2) < 13) {
-      player.vy = -392;
-      player.floor = -1;
-      player.grace = player.buffer = 0;
-      effect("spring", player.x, player.y);
-    }
-  }
-  if (player.y > 283) {
-    player.respawn = .42;
-    effect("water", player.x, 259);
-    return;
-  }
-  stage.hearts.forEach((location, index) => {
-    if (world.hearts & (1 << index)) return;
-    if (stage.tiles[location[0]].bridge && !bridgeOpen(world)) return;
-    const { x, y } = point(stage, location, world.time);
-    if (Math.abs(x - player.x) < 16 && Math.abs(y - 10 - player.y) < 22) {
-      world.hearts |= 1 << index;
-      effect("heart", x, y - 25);
-    }
+function pickup(w: World, p: Player, side: Side, tile: Tile, item: Pickup, effect: Effect) {
+  if (collected(w, tile) || (item === "blue" && side !== 0) || (item === "pink" && side !== 1)) return;
+  if (tile.kind === "gate" && !w.lights) return;
+  const { x,y } = surface(tile, w.time);
+  const distance = Math.hypot(p.x - x, p.y - y + 8);
+  if (distance > (item === "heart" && (w.items & gear.magnet) ? 66 : 19)) return;
+  if (item === "heart") w.hearts |= tile.heart;
+  else if (item === "stamp") w.stamps |= 1 << w.leg;
+  else w.items |= gear[item];
+  effect(item === "heart" || item === "stamp" ? item : "item", x, y - 23);
+}
+
+function miss(w: World, p: Player, side: Side, effect: Effect, storm: boolean) {
+  const bubble = shielded(w,p);
+  effect(bubble ? "bubble" : storm ? "storm" : "water", p.x, Math.min(259, p.y - 12));
+  const { lamp, safe, shieldUsed, jumpHeld, downHeld } = p;
+  Object.assign(p, spawn(w.section, side, bubble ? safe : lamp), {
+    lamp, shieldUsed: shieldUsed || bubble, jumpHeld, downHeld,
+    respawn: bubble ? .18 : .39, immune: 1.65,
   });
 }
 
-export function plate(world: World, player: Player) {
-  const tile = stages[world.level].tiles[player.floor];
-  if (tile?.switch && Math.abs(player.x - tile.x - tile.w / 2) <= 17) return tile.switch;
-  return 0;
+function move(w: World, side: Side, input: Input, dt: number, effect: Effect) {
+  const p = w.players[side], s = w.section;
+  if (p.respawn > 0) {
+    p.respawn = Math.max(0, p.respawn - dt);
+    p.jumpHeld = input.jump;
+    return;
+  }
+  p.trail = Math.max(0,p.trail-dt);
+  p.immune = Math.max(0,p.immune-dt);
+  const direction = Number(input.right) - Number(input.left);
+  if (direction) p.face = direction > 0 ? 1 : -1;
+  const accel = dt * (p.floor >= 0 ? 1550 : 1050);
+  p.vx += Math.max(-accel, Math.min(accel, direction * 138 - p.vx));
+
+  const ground = s.tiles[p.floor];
+  if (ground && solid(ground,w.time,w.lights)) {
+    const from = surface(ground, w.time-dt), to = surface(ground, w.time);
+    p.x += to.x-from.x;
+    p.y = to.y;
+    p.grace = .096;
+    p.jumps = 0;
+    if (input.down && !p.downHeld && p.floor > 0 && p.floor !== s.tiles.length-1) {
+      p.drop = p.floor;
+      p.floor = -1;
+      p.y += 2;
+      p.vy = 65;
+      p.grace = 0;
+    }
+  } else {
+    p.floor = -1;
+    p.grace -= dt;
+  }
+  p.downHeld = input.down;
+  if (input.jump && !p.jumpHeld) p.buffer = .12;
+  p.jumpHeld = input.jump;
+  const spring = p.floor >= 0 && (ground.kind === "spring" || (ground.kind === "couple" && w.lights === locked))
+    && Math.abs(p.x-ground.x) < (ground.kind === "spring" ? 18 : 46);
+  const first = p.grace > 0;
+  const used = first ? 0 : Math.max(1,p.jumps);
+  if (spring || (p.buffer > 0 && used < (w.items & gear.wing ? 3 : 2))) {
+    p.jumps = spring ? 1 : used+1;
+    p.vy = spring ? -399 : first ? -285 : -274;
+    p.grace = p.buffer = 0;
+    p.floor = -1;
+    p.trail = spring || !first ? .25 : 0;
+    effect(spring ? "spring" : first ? "jump" : "double", p.x, p.y);
+  } else p.buffer = Math.max(0, p.buffer - dt);
+
+  const limit = w.lights === closed && p.x < s.barrier ? s.barrier-10 : s.width-11;
+  p.x = Math.min(limit, Math.max(11, p.x + p.vx * dt));
+  const before = p.y;
+  p.vy += 660 * dt;
+  p.y += p.vy * dt;
+  if (p.y < 33) { p.y = 33; p.vy = Math.max(0,p.vy); }
+  // Sweep relative to each ledge, including descending lifts and thin decks.
+  const previousFloor = p.floor;
+  p.floor = -1;
+  if (p.vy >= 0) {
+    for (let i=0;i<s.tiles.length;i++) {
+      const tile = s.tiles[i];
+      if (i === p.drop || !solid(tile,w.time,w.lights)) continue;
+      const {x,y} = surface(tile,w.time);
+      if (Math.abs(p.x-x) > tile.w/2+4 || p.y < y) continue;
+      if (i !== previousFloor && before > surface(tile,w.time-dt).y + .01) continue;
+      p.y = y;
+      p.floor = i;
+      p.vy = p.jumps = 0;
+      p.drop = -1;
+      if (tile.kind === "stone" || tile.kind === "lamp") p.safe = i;
+      if (tile.kind === "lamp" && p.lamp !== i) {
+        p.lamp = i;
+        effect("light",x,y-20);
+      }
+      break;
+    }
+  }
+  if (p.drop >= 0 && p.y > surface(s.tiles[p.drop],w.time).y + 9) p.drop = -1;
+  if (p.y > 282) return miss(w,p,side,effect,false);
+  if (!p.immune) for (const hazard of s.storms) {
+    const hit = cloud(hazard,w.time);
+    if (Math.abs(hit.x-p.x) < 16 && Math.abs(hit.y-p.y+16) < 18) return miss(w,p,side,effect,true);
+  }
+  for (const tile of s.tiles) if (tile.prize) pickup(w,p,side,tile,tile.prize,effect);
 }
 
-// In network play each device owns only its runner. The other pose is relayed.
-export function step(world: World, inputs: Input[], dt: number, effect: Effect, mine?: Side) {
-  world.time += dt;
-  if (mine !== 1) move(world, 0, inputs[0], dt, effect);
-  if (mine !== 0) move(world, 1, inputs[1], dt, effect);
-  const before = world.lights;
-  const lit = plate(world, world.players[0]) | plate(world, world.players[1]);
-  // In Shanghai the first switch has to stay pressed until the other one locks the bridge.
-  world.lights = world.level === 1 ? (before & 2 || lit & 2 ? 3 : lit) : before | lit;
-  if (world.lights & ~before) {
-    const tile = stages[world.level].tiles.find(t => (t.switch || 0) & world.lights & ~before);
-    if (tile) effect("light", tile.x + tile.w / 2, tile.y);
+function plate(w: World, player: Player) {
+  const t = w.section.tiles[player.floor];
+  if (player.respawn || !t || Math.abs(player.x-t.x) > (t.kind === "couple" ? 45 : t.w/2-2)) return "";
+  return t.kind;
+}
+
+// Paired switches are decided from both actual positions on the host. They
+// cannot be latched by stepping on two plates in sequence with one runner.
+function mechanism(w: World, dt: number, effect: Effect) {
+  if (w.lights === locked) return;
+  const rule = w.section.rule;
+  const positions = w.players.map(p=>plate(w,p));
+  const left = positions.includes("left");
+  const aligned = rule === "launch" ? positions.every(k => k === "couple") : left && positions.includes("right");
+  const before = w.lights;
+  w.charge = aligned ? Math.min(1,w.charge + dt/.36) : 0;
+  if (rule === "keys" ? (w.items & 3) === 3 : w.charge >= 1) w.lights = locked;
+  else w.lights = rule === "relay" && left ? pressed : closed;
+  if (w.lights > before) {
+    const source = w.section.tiles.find(t=>t.kind === (rule === "launch" ? "couple" : w.lights === pressed ? "left" : "gate"));
+    if (source) effect("light",source.x,source.y);
   }
-  const together = world.hearts === allHearts(world) && world.players.every(p => arrived(world, p));
-  world.together = together ? world.together + dt : 0;
-  return world.together >= .38;
+}
+
+export function step(w: World, inputs: Input[], dt: number, effect: Effect, mine?: Side) {
+  w.time += dt;
+  if (mine !== 1) move(w,0,inputs[0],dt,effect);
+  if (mine !== 0) move(w,1,inputs[1],dt,effect);
+  if (mine === 1) return false;
+  mechanism(w,dt,effect);
+  w.together = ready(w) && w.players.every(p=>arrived(w,p)) ? w.together + dt : 0;
+  return w.together >= .46;
 }

@@ -37,7 +37,7 @@ export function joinRoom(
       const config = await response.json();
       if (closed) return;
       if (config.local) {
-        const channel = new BroadcastChannel("our-atlas-duo-v1");
+        const channel = new BroadcastChannel("our-atlas-duo-v2");
         dispose = () => channel.close();
         channel.onmessage = (event) => { if (!closed) receive(event.data); };
         send = packet => channel.postMessage(packet);
