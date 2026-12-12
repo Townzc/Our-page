@@ -76,6 +76,7 @@ const heads = [
 
 const eyes = pixels(["##.....##", "w#.....w#", "##.....##", "bb.....bb"]);
 const squint = pixels(["##.......##", "..##...##..", "##.......##"]);
+const pout = pixels(["rrr.......rrr", ".f..smmms..f.", "....smfms...."]);
 const pupils = pixels(["##.....##", "w#.....w#", "##.....##"]);
 const blink = pixels(["##.....##"]);
 const smile = pixels([".#.......#.", "#.#.....#.#"]);
@@ -176,7 +177,10 @@ export function drawSprite(
   ctx.save();
   ctx.translate(lean,0);
   heads[who](ctx, 0, head - (girl ? 0 : 1));
-  if (ouch || hurt || down) {
+  if (ouch && !hurt && !down) {
+    squint(ctx, 8, head + 10);
+    pout(ctx, 7, head + 13);
+  } else if (hurt || down) {
     squint(ctx, 8, head + 10);
     ctx.fillStyle = "#a04756";
     ctx.fillRect(12, head + 15, 3, 2);

@@ -433,20 +433,29 @@ function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
   }
 }
 
-function speech(c:Ctx,x:number,y:number,dir:number){
-  const left=x+(dir===1?18:-82), top=Math.max(25,y-38);
-  r(c,ink,left-2,top+2,68,15);
-  r(c,ink,left,top,64,19);
-  r(c,"#fff5d6",left,top+2,64,15);
+const speechWidth=86;
+function speech(c:Ctx,x:number,y:number,dir:number,id:number){
+  const left=x+(dir===1?18:-18-speechWidth), top=Math.max(25,y-39);
+  const paper=id?"#fff1ef":"#ecf9ff", accent=id?"#ee6085":"#428fc9";
+  r(c,ink,left-2,top+4,speechWidth+4,13);
+  r(c,ink,left,top+2,speechWidth,17);
+  r(c,ink,left+2,top,speechWidth-4,21);
+  r(c,paper,left,top+4,speechWidth,13);
+  r(c,paper,left+2,top+2,speechWidth-4,17);
   for (let i=0;i<6;i++){
     const tx=x+dir*(13+i);
     r(c,ink,tx,top+14-i,1,i+2);
-    if(i>=2)r(c,"#fff5d6",tx,top+16-i,1,i-1);
+    if(i>=2)r(c,paper,tx,top+16-i,1,i-1);
   }
+  const hx=left+speechWidth-12;
+  r(c,accent,hx+1,top+7,2); r(c,accent,hx+4,top+7,2);
+  r(c,accent,hx,top+8,7,3); r(c,accent,hx+1,top+11,5);
+  r(c,accent,hx+2,top+12,3); r(c,accent,hx+3,top+13);
+  r(c,"white",hx+1,top+8);
   c.save();
   c.font='bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
   c.fillStyle=ink;
-  c.fillText("嗷，好痛！",left+6,top+13);
+  c.fillText(id?"哎呀，好痛呀":"哎哟，好痛哦",left+5,top+14);
   c.restore();
 }
 
@@ -531,7 +540,7 @@ function actors(c:Ctx,w:World,t:number,offset:number,fight:Battle|undefined,redu
         r(c,shield,x+Math.cos(rad)*15,y-16+Math.sin(rad)*17,2,2);
       }
     }
-    drawSprite(c,side,x,y,face,revived&&!move&&!reduced?"cheer":pose,t,p.ouch>.41,move);
+    drawSprite(c,side,x,y,face,revived&&!move&&!reduced?"cheer":pose,t,p.ouch>.7,move);
     c.restore();
     if(down) return;
     if(move==="cast" || move==="wind") {
@@ -551,7 +560,7 @@ function actors(c:Ctx,w:World,t:number,offset:number,fight:Battle|undefined,redu
   // Only the labels separate at close range. Both feet stay on their actual hitboxes.
   w.players.forEach((p,id)=>{
     if (p.respawn>0) return;
-    const x=Math.round(p.x), y=Math.round(p.y), dir=x-offset<392?1:-1;
+    const x=Math.round(p.x), y=Math.round(p.y), dir=x-offset<480-speechWidth-24?1:-1;
     const sign=(id?1:-1)*(a.x>b.x?-1:1);
     const hero=fight?.fighters[id];
     if(hero?.hp===0) {
@@ -572,7 +581,7 @@ function actors(c:Ctx,w:World,t:number,offset:number,fight:Battle|undefined,redu
       else if (w.players[1-id].onHead===null) marker(c,x,y,id,p.dashReady);
       else if (!p.ouch) marker(c,x+dir*23,y+12,id,p.dashReady);
     }
-    if (p.ouch>0) speech(c,x,y,dir);
+    if (p.ouch>0) speech(c,x,y,dir,id);
   });
 }
 

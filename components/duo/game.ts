@@ -115,7 +115,7 @@ export function respawn(w:World,side:Side,bubble=false) {
 
 export function headBump(w: World, below: Side, effect: Effect) {
   const p = w.players[below];
-  p.ouch = .98;
+  p.ouch = 1.3;
   effect(below === 0 ? "ouch1" : "ouch2", p.x, p.y - headHeight);
 }
 

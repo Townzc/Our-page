@@ -51,8 +51,8 @@ function score(cue: Cue, { chip, bell, round, air }: Instruments) {
       round(0, 52, .088, .068, 39); air(0, .057, .037);
       break;
     case "ouch1": case "ouch2":
-      // A soft comic bonk, followed by the voice of the player underneath.
-      round(0, 66, .084, .17, 43); chip(.014, 85, .085, .052, 64);
+      // A small bubbly pop leaves room for the first syllable of the reply.
+      round(0, 68, .058, .105, 81); round(.024, 81, .068, .064, 65);
       break;
     case "heart": case "heart2": case "heart3": {
       const note = cue === "heart" ? 72 : cue === "heart2" ? 76 : 79;
@@ -283,7 +283,7 @@ export class Mixer {
       if (!voice || when < this.nextVoice) return;
       const src = ctx.createBufferSource();
       src.buffer = voice;
-      this.source(src, when + .042, voice.duration, cue === "ouch1" ? .41 : .24, true);
+      this.source(src, when + .042, voice.duration, .30, true);
       this.nextVoice = when + voice.duration + .1;
     }
   }
