@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowUpRight, BookOpen, Camera, Images, MapPin } from "lucide-react";
+import { ArrowUpRight, BookOpen, Camera, Images } from "lucide-react";
 import type { AtlasEntry } from "@/lib/atlas-catalog";
 import { photoUrl } from "@/lib/photo-url";
 type Props = {
@@ -67,23 +67,20 @@ export default function MemoryShelf({
                     loading="lazy"
                   />
                 )}
-                <span className="frame-count">
-                  <Camera size={13} />
-                  {a.photos.length} 张
-                </span>
+                {!a.cover && <Camera size={30} strokeWidth={1} aria-hidden="true" />}
               </div>
               <div className="cover-caption">
                 <div>
-                  <span className="cover-places">
-                    <MapPin size={12} />
-                    {(a.id === "primary" && region) ||
-                      a.places.join(" · ") ||
-                      "旅行相册"}
-                  </span>
-                  <h3>{a.title}</h3>
+                  <h3>{a.title.split(" · ")[0]}</h3>
+                  <p>
+                    {a.title.split(" · ").slice(1).join(" · ") ||
+                      a.photos.find((p) => p.id === a.cover)?.title ||
+                      (a.id === "primary" && region) ||
+                      a.places.join(" · ") || "旅行相册"}
+                  </p>
                 </div>
-                <span className="open-cover">
-                  <ArrowUpRight size={20} />
+                <span className="frame-count">
+                  {a.photos.length} 张 <ArrowUpRight size={15} />
                 </span>
               </div>
             </button>

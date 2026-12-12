@@ -1,13 +1,10 @@
-.letter-page,
-.atlas-gate {
-  --letter-gold: #edc98f;
-  --letter-ink: #e9e8e6;
-  --letter-muted: #a5b0bd;
-  --letter-line: #354253;
-  --letter-panel: #182333;
-  color: var(--letter-ink);
-}
 .letter-page {
+  color: var(--letter-ink);
+  --letter-gold: #e7c994;
+  --letter-ink: #fcf8ef;
+  --letter-muted: #bfcbcd;
+  --letter-line: #e9d9bf38;
+  --letter-panel: #16303c;
   width: 100%;
   max-width: 1080px;
   margin: 0 auto;
@@ -29,37 +26,23 @@
   gap: 16px;
   margin-bottom: 26px;
 }
-.letter-heading h2,
-.gate-inner h1 {
-  font:
-    500 clamp(27px, 4vw, 42px) / 1.25 Georgia,
-    "Songti SC",
-    "STSong",
-    serif;
+.letter-heading h1 {
+  margin: 0 0 8px;
   color: var(--letter-ink);
-  margin: 4px 0 8px;
+  font: 500 clamp(31px, 4vw, 46px)/1.25 var(--serif);
+  letter-spacing: .065em;
 }
+.letter-heading .letter-button { border-radius: 30px; }
+.letter-heading .letter-quiet { padding-right: 0; color: var(--letter-gold); }
 .letter-heading p,
 .letter-empty p,
-.letter-hint,
-.letter-envelope p,
-.gate-inner > p {
+.letter-hint {
   font-size: 13px;
   line-height: 1.8;
   color: var(--letter-muted);
   margin: 0;
 }
-.letter-page .letter-kicker,
-.atlas-gate .letter-kicker {
-  font:
-    600 10px/1.4 Georgia,
-    serif;
-  letter-spacing: 0.24em;
-  color: var(--letter-gold);
-  margin: 0 0 7px;
-}
-.letter-page button,
-.atlas-gate button {
+.letter-page button {
   font: inherit;
   cursor: pointer;
 }
@@ -90,18 +73,17 @@
   color: var(--letter-muted);
   background: none;
 }
-.letter-page button:disabled,
-.atlas-gate button:disabled {
+.letter-page button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 .letter-tabs {
-  gap: 8px;
+  gap: 32px;
   border-bottom: 1px solid var(--letter-line);
-  margin-bottom: 20px;
+  margin-bottom: clamp(22px, 3vw, 38px);
 }
 .letter-tabs button {
-  padding: 10px 15px;
+  padding: 10px 0 12px;
   background: none;
   color: var(--letter-muted);
   border: 0;
@@ -112,53 +94,93 @@
   color: var(--letter-gold);
   border-bottom-color: var(--letter-gold);
 }
-.letter-empty,
-.letter-composer,
-.letter-envelope,
-.gate-inner {
+.letter-composer {
   background: var(--letter-panel);
   border: 1px solid var(--letter-line);
   border-radius: 14px;
 }
 .letter-empty {
-  padding: clamp(40px, 8vw, 85px) 16px;
+  padding: clamp(78px, 14vh, 130px) 0 60px;
   text-align: center;
-  background:
-    radial-gradient(ellipse at 50% 0%, #887a6423, transparent 70%),
-    var(--letter-panel);
 }
-.letter-empty svg,
-.letter-form-top,
-.gate-inner > svg,
-.letter-stamp {
+.letter-empty h3 {
+  font: 500 24px/1.5 var(--serif);
+  letter-spacing: .065em;
+  margin: 32px 0 6px;
+}
+.letter-keepsake {
+  position: relative;
+  isolation: isolate;
+  width: 116px;
+  height: 71px;
+  margin: auto;
+  border-radius: 3px;
+  transform: rotate(-7deg);
+  background: #d3b893;
+  box-shadow: 0 12px 28px #030e1952;
+}
+.letter-keepsake::before,
+.letter-keepsake::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.letter-keepsake::before {
+  top: -58%;
+  height: 62%;
+  background: #d3b893;
+  clip-path: polygon(0 95%, 49% 0, 51% 0, 100% 95%, 100% 100%, 0 100%);
+}
+.letter-keepsake > span {
+  display: grid;
+  justify-items: center;
+  position: absolute;
+  width: 85%;
+  height: 100%;
+  top: -29%;
+  left: 7%;
+  padding-top: 12px;
+  color: #a74c47;
+  background: #fffaf1;
+  border-radius: 3px;
+  transform: rotate(11deg);
+  box-shadow: 0 2px 6px #8065334f;
+}
+.letter-keepsake::after {
+  inset: 0;
+  border-radius: 3px;
+  background: conic-gradient(from 54deg at 50% 49%, #e8d6b7 0 69deg, #f9ecd4 70deg 183deg, #efdfc4 184deg);
+  clip-path: polygon(0 0, 50% 49%, 100% 0, 100% 100%, 0 100%);
+}
+.letter-form-top {
   color: var(--letter-gold);
 }
-.letter-empty h3,
-.letter-envelope h3 {
-  font:
-    500 21px/1.5 Georgia,
-    "Songti SC",
-    "STSong",
-    serif;
-  margin: 12px 0 4px;
-  overflow-wrap: anywhere;
-}
 .letter-composer {
-  max-width: 720px;
+  --letter-ink: #392b22;
+  --letter-muted: #746554;
+  --letter-line: #cdbfa9;
+  --letter-gold: #8b443a;
+  --letter-panel: #fcf7ed;
+  max-width: 750px;
   margin: 0 auto;
-  padding: clamp(18px, 4vw, 36px);
+  padding: clamp(18px, 4vw, 42px);
+  color: var(--letter-ink);
+  box-shadow: 0 16px 35px #0b161c38;
+  border-radius: 5px;
+}
+.letter-composer .letter-button { color: #fff8ec; }
+.letter-composer .letter-ghost { border-color: #b8a98e; }
+.letter-composer .letter-quiet { color: var(--letter-muted); }
+.letter-composer .letter-hint { font-size: 12px; }
+.letter-composer .letter-form-top {
+  font: 400 clamp(20px, 3vw, 26px)/1.4 var(--hand, "Letter WenKai", "Kaiti SC", KaiTi, serif);
 }
 .letter-form-top {
   gap: 12px;
   margin: 4px 0 21px;
-  font:
-    500 18px/1.5 Georgia,
-    "Songti SC",
-    "STSong",
-    serif;
 }
-.letter-composer label,
-.gate-inner label {
+.letter-composer label {
   display: block;
   color: var(--letter-ink);
   font-size: 13px;
@@ -172,8 +194,7 @@
   margin-left: 5px;
 }
 .letter-composer input:not([type="file"]),
-.letter-composer textarea,
-.gate-inner input {
+.letter-composer textarea {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -188,13 +209,27 @@
   margin-top: 6px;
   color-scheme: dark;
 }
+.letter-composer input:not([type="file"]),
+.letter-composer textarea {
+  color-scheme: light;
+  font-size: 16px;
+  background: #fffdf8;
+  border-radius: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
 .letter-composer textarea {
   resize: vertical;
-  min-height: 140px;
+  min-height: 174px;
+  font: 400 19px/34px var(--hand, "Letter WenKai", "Kaiti SC", KaiTi, serif);
+  background: repeating-linear-gradient(transparent 0 33px, #ccb99859 33px 34px) 0 9px, #fffcf6;
+}
+.letter-upload:focus-within {
+  outline: 2px solid var(--letter-gold);
+  outline-offset: 3px;
 }
 .letter-composer input:focus,
-.letter-composer textarea:focus,
-.gate-inner input:focus {
+.letter-composer textarea:focus {
   outline: 1px solid var(--letter-gold);
 }
 .letter-composer label.letter-upload {
@@ -231,6 +266,7 @@
   padding: 4px;
 }
 .letter-actions {
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
   margin-top: 20px;
@@ -256,59 +292,150 @@
 }
 .letter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 306px), 1fr));
+  gap: clamp(18px, 2.5vw, 32px);
 }
 .letter-envelope {
-  padding: 22px;
+  --fold: 115px;
+  --edge: #784e311f;
   position: relative;
-  background: linear-gradient(140deg, #213044, var(--letter-panel));
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: calc(var(--fold) - 46px) 1fr auto;
+  justify-items: center;
+  width: 100%;
+  max-width: 480px;
+  min-height: 228px;
+  padding: 17px 16px 7px;
+  color: #402e24;
+  border-radius: 5px;
+  background: linear-gradient(107deg, #ebddc5, #e5d6bc 70%, #ebdcc2);
+  box-shadow: 0 15px 25px -10px #030d1d63, inset 0 0 0 1px var(--edge);
   overflow: hidden;
+  transition: transform .23s ease-out, box-shadow .23s ease-out;
 }
-.letter-envelope > small {
-  color: var(--letter-muted);
-  font-size: 11px;
+.letter-envelope:only-child {
+  justify-self: center;
+  margin-block: clamp(4px, 3vw, 36px);
+  --fold: clamp(115px, 30vw, 142px);
+  min-height: calc(2 * var(--fold));
+}
+.letter-envelope::before,
+.letter-fold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.letter-envelope::before {
+  top: calc(var(--fold) - 21px);
+  z-index: -2;
+  clip-path: polygon(0 98%, 50% 0, 100% 98%, 100% 100%, 0 100%);
+  background: linear-gradient(145deg, #ebdbc0, #f6ecd9 82%);
+}
+.letter-fold {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--fold);
+  z-index: -1;
+  filter: drop-shadow(0 2px 2px #58371635);
+}
+.letter-fold::before {
+  background: linear-gradient(168deg, #fcf6e7, #f1e4cd);
+  clip-path: polygon(0 0, 100% 0, 100% 33%, 51% 99%, 50% 100%, 49% 99%, 0 33%);
 }
 .letter-stamp {
-  width: 40px;
-  height: 46px;
+  position: absolute;
+  top: var(--fold);
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  width: 50px;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
-  float: right;
-  border: 1px dashed #aa92695c;
-  border-radius: 3px;
+  border-radius: 49% 52% 46% 53% / 55% 47% 54% 45%;
+  color: #f3cfaa;
+  background: radial-gradient(ellipse at 35% 27%, #be6755, #963b33 61%, #752e27 73%, #b65646);
+  box-shadow: inset 1px 2px 2px #ffd4bd91, inset -2px -2px 3px #591c1a90, 0 3px 4px #5f3a284d;
 }
-.letter-envelope .letter-ghost {
-  margin-top: 18px;
+.letter-stamp::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #702e29;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 2px #56160b77, 0 1px 0 #ffc1ab75;
 }
-.atlas-gate {
-  min-height: 100svh;
-  background: radial-gradient(ellipse at 55% 30%, #273345, #101925 70%);
-  display: grid;
-  place-items: center;
-  padding: 22px;
+.letter-stamp svg { filter: drop-shadow(0 1px #671b1f); }
+.letter-envelope h3 {
+  align-self: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: 400 clamp(22px, 2vw, 24px)/1.3 var(--hand, "Letter WenKai", "Kaiti SC", KaiTi, serif);
+  letter-spacing: .04em;
+  text-align: center;
 }
-.gate-inner {
-  box-sizing: border-box;
-  max-width: 390px;
-  width: 100%;
-  padding: 34px;
-  background: #182333df;
+.letter-envelope :is(.letter-delivery, .letter-envelope-actions) {
+  letter-spacing: .02em;
+  font-size: 12px;
 }
-.gate-inner > svg {
-  margin-bottom: 22px;
+.letter-delivery {
+  align-self: end;
+  margin: 0;
+  color: #725e49;
 }
-.gate-inner .letter-button {
-  margin-top: 22px;
-  width: 100%;
+.letter-envelope-actions {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+}
+.letter-envelope-actions button {
+  padding: 0;
+  min-height: 40px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #853f32;
+  font-size: 14px;
+  font-weight: 550;
+}
+.letter-envelope-actions .letter-draft-preview { position: relative; }
+.letter-envelope-actions .letter-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.letter-envelope-actions .letter-open:disabled { color: #715740; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-envelope { transition: none; }
+}
+.letter-envelope:focus-within { outline: 2px solid var(--letter-gold); outline-offset: 4px; }
+@media (hover: hover) {
+  .letter-envelope:has(.letter-open:enabled):hover {
+    transform: translateY(-3px);
+    box-shadow: 0 20px 32px -12px #030c1d88, inset 0 0 0 1px var(--edge);
+  }
+  .letter-envelope-actions button:hover { text-decoration: underline; text-underline-offset: 4px; }
 }
 @media (max-width: 500px) {
   .letter-page {
     padding-top: 12px;
   }
-  .letter-heading {
-    align-items: flex-end;
-  }
+  .letter-heading { gap: 6px; }
+  .letter-heading > div > p { font-size: 12px; }
+  .letter-heading .letter-quiet { gap: 5px; }
+  .letter-envelope-actions { gap: 16px; }
+  .letter-form-top { gap: 7px; }
+  .letter-form-top .letter-editor-preview { padding-inline: 9px; }
+  .letter-actions > button { font-size: 12px !important; gap: 4px; }
+  .letter-composer .letter-voice { gap: 10px; }
   .letter-heading .letter-button {
     padding-inline: 12px;
   }
@@ -319,7 +446,7 @@
     gap: 7px;
   }
   .letter-actions > * {
-    padding-inline: 10px;
+    padding-inline: 7px;
   }
 }
 
@@ -341,9 +468,9 @@
 .letter-editor-preview {
   margin-left: auto;
 }
-.letter-envelope-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+@media (max-width: 360px) {
+  .letter-composer { padding-inline: 13px; }
+  .letter-form-top > svg { display: none; }
+  .letter-actions { gap: 3px; }
+  .letter-actions > .letter-quiet { padding-inline: 0; }
 }

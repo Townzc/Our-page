@@ -1,7 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Feather,
+  Heart,
   ImagePlus,
   LockKeyhole,
   Mail,
@@ -58,6 +61,7 @@ export default function Letters() {
   const [entries, setEntries] = useState<Head[]>([]);
   const [tab, setTab] = useState<"in" | "out">("in");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [unfinished, setUnfinished] = useState<Record<string, Draft>>({});
   const [opened, setOpened] = useState<ReaderLetter | null>(null);
   const contentRequest = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,6 +69,11 @@ export default function Letters() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [zone, setZone] = useState("");
+  const composing = draft !== null;
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [composing]);
+
   const refresh = useCallback(async () => {
     const data = await request<{ letters: Head[] }>("/api/letters");
     setEntries(data.letters);
@@ -86,11 +95,23 @@ export default function Letters() {
     };
   }, [refresh]);
 
+  function returnToMailbox() {
+    if (
+      draft &&
+      (draft.title.trim() || draft.body.trim() || draft.voice || draft.image || draft.revision)
+    ) {
+      // Unsaved edits stay in this tab, never on a shared device's local storage.
+      setUnfinished({ ...unfinished, [draft.revision ? draft.id : "new"]: draft });
+      setNotice("已暂存本页，离开信箱前记得存草稿。");
+    }
+    setDraft(null);
+    setError("");
+  }
   function compose() {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(9, 0, 0, 0);
-    setDraft({
+    setDraft(unfinished.new ?? {
       id: crypto.randomUUID(),
       title: "",
       body: "",
@@ -111,6 +132,13 @@ export default function Letters() {
   }
   async function open(entry: Head, preview = false) {
     if (!entry.canOpen) return;
+    setNotice("");
+    if (entry.mine && !entry.sealed && unfinished[entry.id]) {
+      if (preview) setOpened(unfinished[entry.id]);
+      else setDraft(unfinished[entry.id]);
+      setError("");
+      return;
+    }
     contentRequest.current?.abort();
     const controller = new AbortController();
     contentRequest.current = controller;
@@ -144,6 +172,11 @@ export default function Letters() {
       }
     }
   }
+  function forgetEdits(current: Draft) {
+    const rest = { ...unfinished };
+    delete rest[current.revision ? current.id : "new"];
+    setUnfinished(rest);
+  }
   async function save(sealed: boolean) {
     if (!draft) return;
     if (!draft.title.trim()) {
@@ -176,6 +209,7 @@ export default function Letters() {
           sealed,
         }),
       });
+      forgetEdits(draft);
       setDraft(null);
       setTab("out");
       setNotice(sealed ? "信已封好。" : "草稿已保存。");
@@ -219,24 +253,22 @@ export default function Letters() {
     <section className="letter-page" aria-label="私密信箱">
       <header className="letter-heading">
         <div>
-          <p className="letter-kicker">CORRESPONDENCE</p>
-          <h2>私密信箱</h2>
+          <h1>私密信箱</h1>
           <p>把此刻的话，寄给某一天的你。</p>
         </div>
-        {!draft && !opened && (
-          <button className="letter-button" onClick={compose}>
-            <PenLine size={16} /> 写一封信
+        {draft ? (
+          <button className="letter-quiet" disabled={busy} onClick={returnToMailbox}>
+            <ArrowLeft size={15} aria-hidden="true" /> 回信箱
+          </button>
+        ) : (
+          <button className="letter-button" disabled={busy} onClick={compose}>
+            <PenLine size={16} aria-hidden="true" /> {unfinished.new ? "继续写" : "写信"}
           </button>
         )}
       </header>
       {error && (
         <p className="letter-alert" role="alert">
           {error}
-        </p>
-      )}
-      {notice && !draft && !opened && (
-        <p className="letter-notice" role="status">
-          {notice}
         </p>
       )}
       {draft ? (
@@ -332,12 +364,13 @@ export default function Letters() {
               disabled={busy}
               onClick={() => {
                 if (window.confirm("放弃本次改动，返回信箱？")) {
+                  forgetEdits(draft);
                   setDraft(null);
                   setError("");
                 }
               }}
             >
-              返回
+              放弃修改
             </button>
             <button
               className="letter-ghost"
@@ -377,31 +410,31 @@ export default function Letters() {
               我写的
             </button>
           </div>
+          {notice && <p className="letter-notice" role="status">{notice}</p>}
           {loading ? (
             <p className="letter-hint">正在打开信箱…</p>
           ) : visible.length ? (
             <div className="letter-grid">
               {visible.map((entry) => (
                 <article key={entry.id} className="letter-envelope">
-                  <div className="letter-stamp">
-                    {entry.canOpen ? (
-                      <MailOpen size={24} />
+                  <div className="letter-fold" aria-hidden="true" />
+                  <div className="letter-stamp" aria-hidden="true">
+                    {!entry.sealed ? (
+                      <Feather size={17} />
+                    ) : entry.canOpen ? (
+                      <Heart size={18} />
                     ) : (
-                      <LockKeyhole size={22} />
+                      <LockKeyhole size={17} />
                     )}
                   </div>
-                  <small>
-                    {!entry.sealed
-                      ? "草稿"
-                      : entry.released
-                        ? "已到开启时间"
-                        : "封存中"}
-                  </small>
-                  <h3>{entry.title}</h3>
-                  <p>{dateLabel(entry.opensAt)} 开启</p>
+                  <h3 title={entry.title}>{entry.title}</h3>
+                  <p className="letter-delivery">
+                    <time dateTime={entry.opensAt}>{dateLabel(entry.opensAt)}</time>
+                    {entry.sealed ? (entry.released ? "" : " 开启") : " · 草稿"}
+                  </p>
                   <div className="letter-envelope-actions">
                     <button
-                      className="letter-ghost"
+                      className="letter-open"
                       disabled={!entry.canOpen || busy}
                       onClick={() => void open(entry)}
                     >
@@ -410,15 +443,16 @@ export default function Letters() {
                         : !entry.sealed
                           ? "接着写"
                           : "开启信封"}
+                      {entry.canOpen && <ArrowRight size={15} aria-hidden="true" />}
                     </button>
                     {entry.mine && !entry.sealed && (
                       <button
                         type="button"
-                        className="letter-ghost"
+                        className="letter-draft-preview"
                         disabled={busy}
                         onClick={() => void open(entry, true)}
                       >
-                        <MailOpen size={15} /> 预览拆信
+                        <MailOpen size={15} aria-hidden="true" /> 预览拆信
                       </button>
                     )}
                   </div>
@@ -427,12 +461,14 @@ export default function Letters() {
             </div>
           ) : (
             <div className="letter-empty">
-              <Mail size={36} strokeWidth={1.1} />
+              <div className="letter-keepsake" aria-hidden="true">
+                <span><Heart size={20} strokeWidth={1.4} /></span>
+              </div>
               <h3>{tab === "in" ? "还没有收到信" : "第一张信纸，等你落笔"}</h3>
               <p>
                 {tab === "in"
-                  ? "对方封存的信，会在这里等你。"
-                  : "写好的信和草稿都会收在这里。"}
+                  ? "你寄来的每一封，我都会好好收着。"
+                  : "写到一半，也可以先存成草稿。"}
               </p>
             </div>
           )}

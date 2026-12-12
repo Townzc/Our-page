@@ -1,8 +1,15 @@
+@font-face {
+  font-family: "Letter WenKai";
+  src: url("/fonts/wenkai-gb2312.woff2") format("woff2");
+  font-display: swap;
+}
+
 :root {
-  --ink: #182631;
-  --night: #13212c;
-  --paper: #f7f6f1;
-  --line: #deddd2;
+  --ink: #102532;
+  --hand: "Letter WenKai", "Kaiti SC", STKaiti, KaiTi, var(--serif);
+  --night: #102532;
+  --paper: #fbf7ef;
+  --line: #e1d8c9;
   --muted: #637070;
   --gold: #b38a55;
   --serif:
@@ -72,7 +79,7 @@ p {
   top: 8px;
 }
 .mast {
-  background: #14232e;
+  background: var(--night);
   color: #f4eee5;
   border-bottom: 1px solid #ecddbd29;
 }
@@ -105,6 +112,7 @@ p {
   color: #ddc797;
 }
 .wordmark span {
+  white-space: nowrap;
   font: italic 34px/1 var(--latin);
   letter-spacing: -1.3px;
 }
@@ -692,7 +700,7 @@ p {
   max-height: 520px;
 }
 .module-wrap {
-  background: #14202e;
+  background: var(--night);
   padding: 35px var(--gutter) 60px;
   min-height: 80vh;
 }
@@ -966,6 +974,10 @@ p {
     padding: 15px 18px;
   }
 }
+@media (min-width: 651px) and (max-width: 760px) {
+  .wordmark span { font-size: 28px; }
+  .mast-inner { column-gap: 12px; }
+}
 @media (max-width: 650px) {
   :root {
     --gutter: 20px;
@@ -990,7 +1002,7 @@ p {
     bottom: 0;
     left: 0;
     right: 0;
-    background: #14232ef7;
+    background: #102532f7;
     backdrop-filter: blur(10px);
     height: calc(58px + env(safe-area-inset-bottom));
     padding: 0 7px env(safe-area-inset-bottom);
@@ -1003,7 +1015,7 @@ p {
     justify-content: center;
     flex-direction: column;
     gap: 3px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .mast nav a svg {
     width: 18px;

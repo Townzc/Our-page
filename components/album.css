@@ -12,7 +12,7 @@
   padding: 0;
   overflow: auto;
   color: var(--al-ink);
-  background: #121a27;
+  background: #0e222f;
   border: 1px solid var(--al-line);
   border-radius: 22px;
   box-shadow: 0 30px 110px #03060cd9;
@@ -98,48 +98,31 @@
   justify-self: end;
 }
 .al-banner {
-  min-height: 270px;
+  min-height: 290px;
   isolation: isolate;
   position: relative;
   overflow: hidden;
   display: flex;
-  align-items: end;
-  border-radius: 14px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  border-radius: 12px;
   border: 1px solid var(--al-line);
-  background: radial-gradient(
-    ellipse at 70% 20%,
-    #485164,
-    #202a39 65%,
-    #161d29
-  );
+  background: #152d3a;
 }
 .al-banner > img {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 77%;
+  width: 63%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 37%;
-  z-index: -2;
-}
-.al-banner::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+  object-position: 50% 34%;
+  mask-image: linear-gradient(to right, transparent, #000 34%);
   z-index: -1;
-  background:
-    linear-gradient(
-      90deg,
-      #111a28 0%,
-      #111a28f0 20%,
-      #111a28a3 48%,
-      #111a2830 78%
-    ),
-    linear-gradient(0deg, #111a2880, transparent 65%);
 }
+.al-date .al-banner > img { object-position: 50% 18%; }
 .al-place {
-  padding: 30px;
-  max-width: 540px;
+  width: 48%;
+  padding: clamp(18px, 2.5vw, 32px);
 }
 .al-minor {
   font-size: 12px;
@@ -153,8 +136,8 @@
   font-weight: 500;
 }
 .al-place h1 {
-  font-size: clamp(32px, 5vw, 52px);
-  line-height: 1.15;
+  font: 500 clamp(26px, 3.2vw, 40px)/1.32 var(--serif);
+  text-wrap: balance;
   margin: 10px 0;
 }
 .al-place p {
@@ -204,6 +187,7 @@
   color: #18202a;
 }
 .al-grid {
+  align-items: start;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px 15px;
@@ -517,22 +501,6 @@
   .al-top {
     min-height: 54px;
   }
-  .al-banner {
-    min-height: 230px;
-  }
-  .al-banner > img {
-    width: 100%;
-    object-position: 50% 38%;
-  }
-  .al-banner::after {
-    background: linear-gradient(0deg, #101723fc, #101723d1 23%, #10172328 76%);
-  }
-  .al-place {
-    padding: 18px;
-  }
-  .al-place p {
-    font-size: 12px;
-  }
   .al-filters {
     align-items: flex-start;
     gap: 6px;
@@ -573,6 +541,31 @@
   .al-line {
     margin: 14px 0;
   }
+}
+.al-date .al-thumb img {
+  object-position: 50% 28%;
+}
+.al-caption strong {
+  text-wrap: balance;
+}
+@media (max-width: 720px) {
+  .al-banner { display: block; min-height: 0; }
+  .al-banner > img, .al-date .al-banner > img {
+    display: block;
+    position: static;
+    width: 100%;
+    height: clamp(190px, 61vw, 300px);
+    object-position: 50% 38%;
+    mask-image: linear-gradient(#000 60%, transparent);
+  }
+  .al-place {
+    position: relative;
+    width: 100%;
+    max-width: none;
+  }
+  .al-banner > img + .al-place { margin-top: -48px; }
+  .al-place p { max-width: none; font-size: 13px; }
+  .al-place h1 { font-size: clamp(22px, 6vw, 26px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .al-thumb img {

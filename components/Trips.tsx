@@ -9,6 +9,9 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { ArrowUpRight, Camera, Heart, MapPin, PencilLine, Plus } from "lucide-react";
+import type { AtlasEntry } from "@/lib/atlas-catalog";
+import { photoUrl } from "@/lib/photo-url";
 import CitySearch from "./CitySearch";
 import { wishPlace, type WishPlace } from "@/lib/wish";
 import TripMap, { type MapPoint, type RoutePoint } from "./TripMap";
@@ -191,7 +194,8 @@ function Modal({
   );
 }
 
-export default function Trips({ initialName, initialDestination, requestedTripId }: {
+export default function Trips({ albums = [], initialName, initialDestination, requestedTripId }: {
+  albums?: AtlasEntry[];
   initialName?: string;
   initialDestination?: WishPlace;
   requestedTripId?: string;
@@ -488,7 +492,25 @@ export default function Trips({ initialName, initialDestination, requestedTripId
       place,
     });
   };
-  const title = "双人旅行手册";
+  const album = albums.find((entry) => entry.id === trip?.id);
+  const cover = album?.photos.find((photo) => photo.id === album.cover) ?? album?.photos[0];
+  const albumLink = album && trip?.footprint ? "#trips/trip/" + encodeURIComponent(album.id) : "";
+  const cityPins = useMemo<RoutePoint[]>(() => {
+    const places = trip?.footprint
+      ? [trip.footprint, ...(trip.extraFootprints ?? [])]
+      : trip?.destination ? [trip.destination] : [];
+    return places.map(({ city, lat, lng }, index) => ({
+      name: city, lat, lng,
+      id: "city-" + index,
+      day: "city-" + index,
+      label: String(index + 1),
+      color: trip?.footprint ? dayColors[0] : "#e0e2e1",
+    }));
+  }, [trip]);
+  const destinations = [...new Set(cityPins.map((pin) => pin.name))].join(" · ");
+  const showCities = !points.length && !!cityPins.length && (scope === "all" || !day);
+  const shortNames = trips.map((item) => item.name.split(" · ")[0]);
+  const [title, ...rest] = trip?.name.split(" · ") ?? [];
   const unavailable =
     status === "saving" || status === "unsaved" || status === "conflict";
   const patchEditor = (key: string, value: string) =>
@@ -505,8 +527,7 @@ export default function Trips({ initialName, initialDestination, requestedTripId
           <p className="trip-kicker" lang="en">
             TRAVEL JOURNAL
           </p>
-          <h1>{title}</h1>
-          <p>一起安排下一次出发。</p>
+          <h1>双人旅行手册</h1>
         </div>
         {status !== "loading" && status !== "load-error" && (
           <button
@@ -514,7 +535,7 @@ export default function Trips({ initialName, initialDestination, requestedTripId
             disabled={unavailable}
             onClick={() => setEditor({ kind: "trip", item: newTrip() })}
           >
-            ＋ 新建旅行
+            <Plus size={16} aria-hidden="true" /> 新建旅行
           </button>
         )}
       </header>
@@ -598,9 +619,11 @@ export default function Trips({ initialName, initialDestination, requestedTripId
         ) : (
           <>
             <nav className="trip-tabs" aria-label="选择旅行">
-              {trips.map((item) => (
+              {trips.map((item, index) => (
                 <button
                   key={item.id}
+                  title={item.name}
+                  aria-label={item.name}
                   aria-pressed={item.id === trip.id}
                   onClick={() => {
                     selectTrip(item.id);
@@ -608,34 +631,59 @@ export default function Trips({ initialName, initialDestination, requestedTripId
                     if (requestedTripId) window.location.hash = "trips/plan/" + encodeURIComponent(item.id);
                   }}
                 >
-                  {item.name}
+                  {shortNames.indexOf(shortNames[index]) === shortNames.lastIndexOf(shortNames[index])
+                    ? shortNames[index] : item.name}
                 </button>
               ))}
             </nav>
-            <div className="trip-panel">
-              <div className="trip-topline">
-                <div>
-                  <h2>{trip.name}</h2>
-                  {trip.note && <p>{trip.note}</p>}
+            <div className="trip-panel trip-journal">
+              <div className="trip-spread">
+                <div className="trip-story">
+                  {destinations && (
+                    <p className="trip-location">
+                      <MapPin size={14} aria-hidden="true" />
+                      {trip.footprint ? "已点亮" : "想去"} · {destinations}
+                    </p>
+                  )}
+                  <h2>
+                    {title}
+                    {rest.length > 0 && <> · <span>{rest.join(" · ")}</span></>}
+                  </h2>
+                  {trip.note && <p className="trip-note">{trip.note}</p>}
+                  <div className="trip-archive-row">
+                    {albumLink && (
+                      <a href={albumLink} aria-label="打开旅行相册">
+                        <Camera size={15} aria-hidden="true" />
+                        <span><span>打开旅行</span>相册</span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </a>
+                    )}
+                    <button disabled={unavailable} onClick={startArchive}>
+                      {trip.footprint ? "编辑地图足迹" : "去过了，点亮城市"}
+                    </button>
+                    <button
+                      disabled={unavailable}
+                      onClick={() => setEditor({ kind: "trip", item: trip })}
+                    >
+                      <PencilLine size={14} aria-hidden="true" /> 编辑旅行
+                    </button>
+                  </div>
                 </div>
-                <button
-                  disabled={unavailable}
-                  onClick={() => setEditor({ kind: "trip", item: trip })}
-                >
-                  编辑旅行
-                </button>
-              </div>
-              <div className="trip-archive-row">
-                {trip.footprint && (
-                  <a href={"#trips/trip/" + encodeURIComponent(trip.id)}>
-                    打开旅行相册 ↗
+                {albumLink && album && cover && (
+                  <a className="trip-print" href={albumLink} aria-label={"翻开" + trip.name + "相册"}>
+                    <img
+                      key={album.id + "/" + cover.id}
+                      src={photoUrl(cover.id, false, album.tripAlbum)}
+                      alt={cover.title}
+                      width={cover.width}
+                      height={cover.height}
+                    />
+                    <span>
+                      {cover.title}
+                      <Heart size={17} strokeWidth={1.6} aria-hidden="true" />
+                    </span>
                   </a>
                 )}
-                <button disabled={unavailable} onClick={startArchive}>
-                  {trip.footprint ? "编辑地图足迹" : "去过了，点亮城市"} ↗
-                </button>
-                {trip.footprint ? <span>已点亮 · {trip.footprint.city}</span> :
-                  trip.destination && <span>想去 · {trip.destination.city}</span>}
               </div>
               <nav className="trip-days" aria-label="行程天数">
                 {trip.days.map((item, index) => (
@@ -657,7 +705,7 @@ export default function Trips({ initialName, initialDestination, requestedTripId
                     })
                   }
                 >
-                  ＋ 加一天
+                  <Plus size={15} aria-hidden="true" /> {trip.days.length ? "加一天" : "添加第一天的行程"}
                 </button>
               </nav>
               {day && (
@@ -766,15 +814,15 @@ export default function Trips({ initialName, initialDestination, requestedTripId
                     disabled={unavailable}
                     onClick={() => setEditor({ kind: "stop", item: newStop() })}
                   >
-                    ＋ 添加行程
+                    <Plus size={15} aria-hidden="true" /> 添加行程
                   </button>
                 </div>
               )}
             </div>
-            <div className="trip-panel">
+            <div className="trip-panel trip-route">
               <div className="trip-topline">
                 <h2>行程地图</h2>
-                <div className="trip-toggle">
+                {day && <div className="trip-toggle">
                   <button
                     aria-pressed={scope === "all"}
                     onClick={() => setScope("all")}
@@ -787,11 +835,13 @@ export default function Trips({ initialName, initialDestination, requestedTripId
                   >
                     当天
                   </button>
-                </div>
+                </div>}
               </div>
-              <TripMap points={points} />
+              <TripMap points={showCities ? cityPins : points} />
               <p className="trip-caption">
-                {points.length
+                {showCities
+                  ? cityPins.map((pin) => pin.label + " · " + pin.name).join("　")
+                  : points.length
                   ? "按游览顺序连线。打开对应地点的导航可查看实际路线。"
                   : "保存地点位置后，可以在这里查看行程路线。"}
               </p>

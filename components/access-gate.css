@@ -1,0 +1,111 @@
+.river-gate {
+  --shore: #0a2431;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(30px, 6vh, 70px) max(8vw, (100vw - 1280px) / 2) 9vh;
+  background:
+    linear-gradient(90deg, #081e2beb, #081e2b9c 30%, transparent 62%),
+    var(--shore) url("/river-evening.webp") 66% center / cover no-repeat;
+  color: #fff5e4;
+}
+.river-login {
+  align-self: center;
+  width: min(355px, 37vw);
+  padding-top: 56px;
+}
+.river-login h1 {
+  font: 500 clamp(33px, 4vw, 52px)/1.3 var(--serif);
+  letter-spacing: .075em;
+  white-space: nowrap;
+  margin-bottom: 12px;
+}
+.river-login > p {
+  font: 400 clamp(17px, 1.35vw, 21px)/1.65 var(--hand);
+  letter-spacing: .03em;
+  color: #e3d2b9;
+  margin: 0;
+}
+.river-login form {
+  display: grid;
+  gap: 14px;
+  margin-top: clamp(26px, 5vh, 55px);
+}
+.river-field {
+  display: flex;
+  align-items: center;
+  min-height: 53px;
+  border: 1px solid #ecd5ae66;
+  border-radius: 7px;
+  background: #0c2532a1;
+  padding-left: 16px;
+  color: #ead1ab;
+}
+.river-field:focus-within { border-color: #f4d49b; }
+.river-field input {
+  width: 0;
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background: none;
+  color: #fffaf0;
+  font-size: 16px;
+  outline: none;
+  color-scheme: dark;
+}
+.river-field input::placeholder { color: #c3cdcf; }
+.river-field button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 46px;
+  border: none;
+  background: transparent;
+}
+.river-enter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 13px;
+  min-height: 53px;
+  border: 1px solid #f4d8ae;
+  border-radius: 7px;
+  color: var(--ink);
+  background: #edcfa0;
+  letter-spacing: .1em;
+  font: 600 17px/1.4 var(--serif);
+  transition: background .2s;
+}
+.river-enter:hover { background: #ffe3b3; }
+.river-login p[role="alert"] {
+  margin-top: 16px;
+  font: 14px/1.6 system-ui, sans-serif;
+  color: #ffc7af;
+}
+@media (max-aspect-ratio: 11/10), (max-width: 720px) {
+  .river-gate {
+    --sky: clamp(255px, 49svh, 650px);
+    padding: max(24px, env(safe-area-inset-top)) 8vw max(36px, env(safe-area-inset-bottom));
+    grid-template-rows: calc(var(--sky) - 37px) 1fr;
+    justify-items: center;
+    background:
+      linear-gradient(to bottom, transparent 66%, var(--shore) 98%) top / 100% calc(var(--sky) + 2px) no-repeat,
+      var(--shore) url("/river-evening.webp") 78% top / auto var(--sky) no-repeat;
+  }
+  .river-gate .wordmark {
+    align-self: start;
+    text-shadow: 0 1px 6px #091d2a;
+  }
+  .river-login { width: min(100%, 410px); padding: 0; }
+  .river-login h1 { font-size: clamp(30px, 8.2vw, 46px); margin-bottom: 7px; }
+  .river-login form { margin-top: 24px; gap: 12px; }
+  .river-enter { margin-top: 6px; }
+}
+@media (max-height: 720px) and (max-width: 720px) {
+  .river-gate { --sky: max(210px, 40svh); padding-bottom: 24px; }
+  .river-login form { margin-top: 17px; gap: 9px; }
+  .river-field, .river-enter { min-height: 48px; }
+}

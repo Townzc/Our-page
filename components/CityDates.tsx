@@ -10,13 +10,16 @@ import { useShared } from "./useShared";
 import "./city-dates.css";
 
 function DateCover({ entry }: { entry: DatedEntry }) {
+  const [unavailable, setUnavailable] = useState("");
   return (
     <span className="date-cover">
-      {entry.cover ? (
+      {entry.cover && entry.cover !== unavailable ? (
         <img
           src={photoUrl(entry.cover, true, entry.tripAlbum)}
           alt=""
           loading="lazy"
+          decoding="async"
+          onError={() => setUnavailable(entry.cover)}
         />
       ) : (
         <BookOpen size={25} strokeWidth={1.4} aria-hidden="true" />
@@ -27,9 +30,9 @@ function DateCover({ entry }: { entry: DatedEntry }) {
 
 function dateLabel(entry: DatedEntry) {
   const start = entry.date.replaceAll("-", ".");
-  return entry.endDate && entry.endDate !== entry.date
-    ? start + " — " + entry.endDate.replaceAll("-", ".")
-    : start;
+  if (!entry.endDate || entry.endDate === entry.date) return start;
+  const end = entry.endDate.replaceAll("-", ".");
+  return start + " — " + (start.slice(0, 4) === end.slice(0, 4) ? end.slice(5) : end);
 }
 
 export function CityDateShelf({
@@ -39,16 +42,11 @@ export function CityDateShelf({
   dates: DatedEntry[];
   onCity: (city: string) => void;
 }) {
-  const cities = new Map<string, { count: number; entry: DatedEntry }>();
+  const cities = new Map<string, DatedEntry[]>();
   for (const date of dates) {
     const group = cities.get(date.city);
-    if (!group) cities.set(date.city, { count: 1, entry: date });
-    else {
-      group.count++;
-      if (date.cover && (!group.entry.cover || date.date > group.entry.date)) {
-        group.entry = date;
-      }
-    }
+    if (group) group.push(date);
+    else cities.set(date.city, [date]);
   }
   return (
     <section className="city-dates" aria-label="城市约会">
@@ -61,23 +59,26 @@ export function CityDateShelf({
       </div>
       {cities.size > 0 && (
         <div className="city-date-shelves">
-          {[...cities].map(([city, { count, entry }]) => (
-            <button
-              className="city-date-card"
-              key={city}
-              onClick={() => onCity(city)}
-            >
-              <DateCover entry={entry} />
-              <span className="city-date-text">
-                <strong>
-                  <MapPin size={16} aria-hidden="true" />
-                  {city}
-                </strong>
-                <small>{count} 次约会</small>
-              </span>
-              <ChevronRight size={17} aria-hidden="true" />
-            </button>
-          ))}
+          {[...cities].map(([city, entries]) => {
+            const photos = entries.reduce((total, entry) => total + entry.photos.length, 0);
+            const covers = entries.filter((entry) => entry.cover).slice(0, 6);
+            return (
+              <button
+                className="city-date-card"
+                key={city}
+                onClick={() => onCity(city)}
+              >
+                <span className="city-date-text">
+                  <strong><MapPin size={17} strokeWidth={1.5} aria-hidden="true" />{city}</strong>
+                  <small>{entries.length} 次约会 · <span>{photos} 张照片</span></small>
+                </span>
+                <span className="date-prints" aria-hidden="true">
+                  {covers.map((entry) => <DateCover entry={entry} key={entry.id} />)}
+                </span>
+                <ChevronRight size={18} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            );
+          })}
         </div>
       )}
     </section>
@@ -268,27 +269,34 @@ export function CityDateDialog({
         />
       ) : (
         <>
+          <div className="city-date-tools">
+            <span>{entries.length} 次约会</span>
+            <button
+              className="outline-button date-add"
+              onClick={() => setAdding(true)}
+            >
+              <Plus size={15} aria-hidden="true" />
+              记一次约会
+            </button>
+          </div>
           <ul className="city-date-list">
             {entries.map((entry) => (
               <li key={entry.id}>
                 <button onClick={() => onOpen(entry)}>
                   <DateCover entry={entry} />
                   <span className="city-date-text">
-                    <small>{dateLabel(entry)}</small>
+                    <small>
+                      <span>{dateLabel(entry)}</span>
+                      <span>{entry.photos.length} 张</span>
+                    </small>
                     <strong>{entry.title}</strong>
+                    {entry.description && <span className="date-excerpt">{entry.description}</span>}
                   </span>
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
               </li>
             ))}
           </ul>
-          <button
-            className="outline-button date-add"
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={15} />
-            记一次约会
-          </button>
         </>
       )}
     </Dialog>

@@ -481,7 +481,7 @@ export default function Album({
   const cover = visible.find((p) => p.id === data?.cover) ?? visible[0];
   return (
     <dialog
-      className="al-dialog"
+      className={dateCity ? "al-dialog al-date" : "al-dialog"}
       ref={ref}
       aria-label={dateCity ? "约会相册" : "旅行相册"}
       onCancel={(e) => {
@@ -511,9 +511,9 @@ export default function Album({
             <ArrowLeft size={17} />
             {active || upload
               ? "返回相册"
-              : dateCity
+              : dateCity && !initialPhotoId
                 ? "返回约会列表"
-                : "返回地图"}
+                : "返回足迹"}
           </button>
           <span className="al-wordmark">
             <Images size={16} />

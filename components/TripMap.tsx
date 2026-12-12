@@ -84,71 +84,96 @@ function localPosition(point: MapPoint) {
 }
 
 function LocalMap({ points }: { points: RoutePoint[] }) {
-  const positions = points.map(localPosition);
-  const longitudes = positions.map((point) => point[0]);
-  const latitudes = positions.map((point) => point[1]);
-  let width = 720,
-    cx = 360,
-    cy = 145;
-  if (points.length) {
-    const left = Math.min(...longitudes),
-      right = Math.max(...longitudes);
-    const top = Math.min(...latitudes),
-      bottom = Math.max(...latitudes);
-    width = Math.max(
-      points.length === 1 ? 24 : 0.02,
-      Math.min(720, Math.max(right - left, (bottom - top) * 2.6) * 1.35),
-    );
-    cx = (left + right) / 2;
-    cy = (top + bottom) / 2;
-  }
-  const height = width / 2.6,
-    r = width / 80;
+  const canvas = useRef<SVGSVGElement>(null);
+  const [{ width, height }, setSize] = useState({ width: 900, height: 360 });
+  useEffect(() => {
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      if (contentRect.width && contentRect.height)
+        setSize({ width: contentRect.width, height: contentRect.height });
+    });
+    observer.observe(canvas.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const coords = points.map(localPosition);
+  const xs = coords.map(([x]) => x);
+  const ys = coords.map(([, y]) => y);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  // This country-level artwork has no streets. Keep a regional view even for one stop.
+  const scale = coords.length
+    ? Math.min(
+        width / 200, height / 100,
+        Math.max(1, width - 72) / Math.max(1, right - left),
+        Math.max(1, height - 98) / Math.max(1, bottom - top),
+      )
+    : Math.min(width / 720, height / 300);
+  const x0 = width / 2 - (coords.length ? (left + right) / 2 : 360) * scale;
+  const y0 = height / 2 - (coords.length ? (top + bottom) / 2 : 150) * scale;
+  const positions = coords.map(([x, y]) => ({ x: x0 + x * scale, y: y0 + y * scale }));
+  // Nearby stops may occupy the same pixels. Group only their labels, never the route.
+  const marks: { x: number; y: number; stops: RoutePoint[] }[] = [];
+  positions.forEach(({ x, y }, i) => {
+    const nearby = marks.find((m) => Math.abs(x - m.x) < 28 && Math.abs(y - m.y) < 28);
+    if (nearby) nearby.stops.push(points[i]);
+    else marks.push({ x, y, stops: [points[i]] });
+  });
+  const showNames = marks.length <= 2 || (marks.length <= 5 && !marks.some((a, i) =>
+    marks.slice(i + 1).some((b) => Math.abs(a.x - b.x) < 140 && Math.abs(a.y - b.y) < 96),
+  ));
+
   return (
     <svg
-      viewBox={`${cx - width / 2} ${cy - height / 2} ${width} ${height}`}
+      ref={canvas}
+      className="trip-local-map"
       width="100%"
       role="img"
-      aria-label={
-        points.length ? "已标记地点的位置和行程顺序" : "世界地图，尚未标记地点"
-      }
+      aria-label={points.length ? "行程地图 · " + points.map((p) => p.name).join("、") : "世界地图，尚未标记地点"}
     >
-      <image href="/map/world.svg" x="0" y="0" width="720" height="300" />
-      {points.map((point, index) => {
-        const [x, y] = positions[index];
-        const last = points[index - 1];
+      <image href="/map/world.svg" x={x0} y={y0} width={720 * scale} height={300 * scale} />
+      {positions.map(({ x, y }, i) => {
+        const point = points[i];
+        const last = positions[i - 1];
+        return last && points[i - 1].day === point.day && (
+          <line
+            key={point.id}
+            x1={last.x} y1={last.y} x2={x} y2={y}
+            stroke={point.color} strokeWidth="1.5" strokeDasharray="4 4"
+          />
+        );
+      })}
+      {marks.map(({ x, y, stops }, index) => {
+        const point = stops[0];
+        const title = stops.map((p) => p.name).join("、");
+        const label = stops.length > 1 ? stops.length + " 站" : point.name;
+        const short = label.length > 9 ? label.slice(0, 8) + "…" : label;
+        const box = short.length * 14 + 20;
+        const offset = Math.max(box / 2 + 5 - x, Math.min(width - x - box / 2 - 5, 0));
+        const side = marks.length === 2 && y !== marks[1 - index].y
+          ? (y > marks[1 - index].y ? 1 : -1)
+          : (index % 2 ? 1 : -1);
         return (
-          <g key={point.id}>
-            {last?.day === point.day && (
-              <line
-                x1={positions[index - 1][0]}
-                y1={positions[index - 1][1]}
-                x2={x}
-                y2={y}
-                stroke={point.color}
-                strokeWidth={r * 0.25}
-                strokeDasharray={`${r * 0.4} ${r * 0.4}`}
-              />
+          <g key={point.id} transform={`translate(${x} ${y})`}>
+            <title>{title}</title>
+            {showNames ? (
+              <>
+                <line y2={side * 23} stroke={point.color} />
+                <circle r="15" fill={point.color} opacity=".14" />
+                <circle r="9" stroke={point.color} fill="none" opacity=".6" />
+                <circle r="5" fill={point.color} stroke="#fff7d8" strokeWidth="1.5" />
+                <g transform={`translate(${offset} ${side * 33})`}>
+                  <rect x={-box / 2} y="-14" width={box} height="28" rx="5" fill="#102532" stroke={point.color} />
+                  <text y="5" textAnchor="middle" fontSize="14" fill="#fbf7ef">{short}</text>
+                </g>
+              </>
+            ) : (
+              <>
+                <circle r="12" fill={point.color} stroke="#102532" />
+                <text y="4" textAnchor="middle" fontSize="11" fill="#102532">
+                  {stops.length > 1 ? stops.length + "站" : point.label}
+                </text>
+              </>
             )}
-            <circle
-              cx={x}
-              cy={y}
-              r={r}
-              fill={point.color}
-              stroke="#222d3f"
-              strokeWidth={r * 0.25}
-            >
-              <title>{point.name}</title>
-            </circle>
-            <text
-              x={x}
-              y={y + r * 0.38}
-              textAnchor="middle"
-              fontSize={r * 1.1}
-              fill="#242d3d"
-            >
-              {point.label}
-            </text>
           </g>
         );
       })}

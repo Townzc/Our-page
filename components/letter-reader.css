@@ -1,9 +1,3 @@
-@font-face {
-  font-family: "Letter WenKai";
-  src: url("/fonts/wenkai-gb2312.woff2") format("woff2");
-  font-display: swap;
-}
-
 .mail-reader {
   --letter-hand:
     "Letter WenKai", "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;

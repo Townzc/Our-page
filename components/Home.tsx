@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   Cake,
+  ChevronDown,
+  Shuffle,
   Globe2,
   Heart,
   Mail,
@@ -17,6 +17,8 @@ import type { AtlasCatalog, AtlasEntry } from "@/lib/atlas-catalog";
 import type { Journal } from "@/lib/journal";
 import type { WishPlace } from "@/lib/wish";
 import type { Member } from "@/lib/local";
+import Mark from "./AtlasMark";
+import TwoClocks from "./TwoClocks";
 import AtlasMap from "./AtlasMap";
 import DatePlay from "./DatePlay";
 import { CityDateShelf, CityDateDialog } from "./CityDates";
@@ -61,26 +63,6 @@ function readLocation() {
   return { tab, section, panel };
 }
 
-function Mark() {
-  return (
-    <svg className="brand-star" viewBox="0 0 46 46" aria-hidden="true">
-      <g fill="none" stroke="currentColor">
-        <circle cx="23" cy="23" r="15.5" strokeWidth=".8" />
-        <path d="M9 9l28 28M37 9 9 37" strokeWidth=".65" />
-      </g>
-      <path
-        d="m23 1 3.6 18.4L45 23l-18.4 3.6L23 45l-3.6-18.4L1 23l18.4-3.6z"
-        fill="currentColor"
-      />
-      <path
-        d="m23 9 1.3 12.7L36 23l-13 1-1 12-1-13-12-1 13-1z"
-        fill="#22313d"
-      />
-      <circle cx="23" cy="23" r="2" fill="currentColor" />
-    </svg>
-  );
-}
-
 export default function Home({
   initialCatalog,
   journal,
@@ -97,6 +79,8 @@ export default function Home({
   const lastSection = useRef("");
   const cakeFromDaily = useRef(false);
   const [panel, setPanel] = useState("");
+  const [today, setToday] = useState("");
+  const previousPhoto = useRef<number>(-1);
   const [theme, setTheme] = useState("");
   const [tripDraft, setTripDraft] = useState<{ name: string; destination?: WishPlace }>();
   const [visitedCount, setVisitedCount] = useState<number>();
@@ -187,6 +171,26 @@ export default function Home({
   const memories = [...albums, ...dates];
   const cities = new Set(memories.flatMap((a) => a.places));
   const photoCount = memories.reduce((n, a) => n + a.photos.length, 0);
+  const firstDay = journal.anniversary && "2020-" + journal.anniversary;
+  const together = today && firstDay
+    ? 1 + Math.round((Date.parse(today) - Date.parse(firstDay)) / 86400000)
+    : 0;
+  function shuffleMemory() {
+    const photos = memories.flatMap((entry) =>
+      entry.photos.map(({ id }) => ({
+        trip: entry.tripAlbum,
+        dateCity: "city" in entry && typeof entry.city === "string" ? entry.city : undefined,
+        photo: id,
+      })),
+    );
+    if (!photos.length) return;
+    // Skip the last draw without retrying, even for a two-photo collection.
+    const skip = photos.length > 1 && previousPhoto.current >= 0 && previousPhoto.current < photos.length;
+    let index = Math.floor(Math.random() * (photos.length - Number(skip)));
+    if (skip && index >= previousPhoto.current) index++;
+    previousPhoto.current = index;
+    openAlbum(photos[index]);
+  }
   const tripSection =
     section?.kind === "trip"
       ? albums.find((a) => a.id === section.id)
@@ -217,7 +221,7 @@ export default function Home({
     />
   );
   return (
-    <div className="site-shell">
+    <div className={tab === "atlas" ? "site-shell with-cover" : "site-shell"}>
       <a
         href="#main-content"
         onClick={(e) => {
@@ -265,76 +269,39 @@ export default function Home({
       <main id="main-content" tabIndex={-1}>
         {tab === "atlas" && (
           <>
-            <header className="overview-hero">
-              <div className="overview-spread">
-                <div className="overview-intro">
-                  <h1>我们的足迹</h1>
-                  <p>记下想去的城市，点亮一起走过的地方。</p>
-                  <dl className="atlas-stats">
-                    <div>
-                      <dt>段旅行</dt>
-                      <dd>{albums.length}</dd>
-                    </div>
-                    <div>
-                      <dt>座城市</dt>
-                      <dd>{visitedCount ?? cities.size}</dd>
-                    </div>
-                    <div>
-                      <dt>张照片</dt>
-                      <dd>{photoCount}</dd>
-                    </div>
-                  </dl>
-                  <div className="atlas-journal-actions">
-                    <a className="journal-jump" href="#atlas/wishes">
-                      <MapPinPlus size={16} /> 记下想去的城市
-                    </a>
-                  <button
-                    className="journal-jump journal-jump-secondary"
-                    onClick={() =>
-                      document
-                        .getElementById("travel-memories")
-                        ?.scrollIntoView({
-                          behavior: window.matchMedia(
-                            "(prefers-reduced-motion: reduce)",
-                          ).matches
-                            ? "instant"
-                            : "smooth",
-                        })
-                    }
-                  >
-                    <BookOpen size={16} /> 翻旅行手记 <ArrowDown size={15} />
-                  </button>
+            <header className="river-cover">
+              <div className="overview-page">
+                {firstDay && (
+                  <div className="first-day">
+                    <Heart size={13} strokeWidth={1.65} />
+                    <time dateTime={firstDay}>Since {firstDay.replaceAll("-", " . ")}</time>
                   </div>
+                )}
+                <h1>
+                  {firstDay ? (
+                    <>和你在一起的<br />第 <em>{together > 0 ? together.toLocaleString("en-US") : "…"}</em> 天</>
+                  ) : "我们的足迹"}
+                </h1>
+                <div className="cover-actions">
                   {theme && (
-                    <button
-                      className="holiday-link"
-                      onClick={() =>
-                        setPanel(theme === "birthday" ? "gift" : "wishes")
-                      }
-                    >
-                      {theme === "birthday"
-                        ? "打开生日礼物"
-                        : "纪念日 · 写下下一站"}{" "}
-                      <ArrowRight size={14} />
+                    <button className="holiday-link" onClick={() => setPanel(theme === "birthday" ? "gift" : "wishes")}>
+                      {theme === "birthday" ? "打开生日礼物" : "纪念日 · 写下下一站"}
+                      <ArrowRight size={16} />
                     </button>
                   )}
+                  {photoCount > 0 && (
+                    <button className="shuffle-photo" onClick={shuffleMemory}>
+                      <Shuffle size={16} /> 随手翻一张
+                    </button>
+                  )}
+                  <button className="see-map" onClick={() =>
+                    document.getElementById("our-map")?.scrollIntoView({
+                      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+                    })
+                  }>
+                    足迹地图 <ChevronDown size={15} />
+                  </button>
                 </div>
-                <AtlasMap
-                  primary={journal.place}
-                  focusRequest={focusRequest}
-                  focusWishId={section?.kind === "wish" ? section.id : undefined}
-                  onVisitedCount={setVisitedCount}
-                  onTripPlan={(id) => {
-                    setTripDraft(undefined);
-                    window.location.hash = "trips/plan/" + encodeURIComponent(id);
-                    window.scrollTo({ top: 0, behavior: "instant" });
-                  }}
-                  dateCities={dateCities}
-                  onDateCity={(city) => openSection("dates", city)}
-                  onAlbum={() => openAlbum({})}
-                  onTripAlbum={(trip, group) => openAlbum({ trip, group })}
-                  onWish={(id) => setPanel("wish:" + id)}
-                />
               </div>
             </header>
             <div className="overview-page">
@@ -350,6 +317,36 @@ export default function Home({
                 region={journal.place?.region}
               />
             </div>
+            <section id="our-map" className="overview-spread overview-page" aria-labelledby="map-heading">
+              <div className="overview-intro">
+                <h2 id="map-heading">我们的足迹</h2>
+                <p>记下想去的城市，点亮一起走过的地方。</p>
+                <dl className="atlas-stats">
+                  <div><dt>段旅行</dt><dd>{albums.length}</dd></div>
+                  <div><dt>座城市</dt><dd>{visitedCount ?? cities.size}</dd></div>
+                  <div><dt>张照片</dt><dd>{photoCount}</dd></div>
+                </dl>
+                <a className="journal-jump" href="#atlas/wishes">
+                  <MapPinPlus size={16} /> 记下想去的城市
+                </a>
+              </div>
+              <AtlasMap
+                primary={journal.place}
+                focusRequest={focusRequest}
+                focusWishId={section?.kind === "wish" ? section.id : undefined}
+                onVisitedCount={setVisitedCount}
+                onTripPlan={(id) => {
+                  setTripDraft(undefined);
+                  window.location.hash = "trips/plan/" + encodeURIComponent(id);
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
+                dateCities={dateCities}
+                onDateCity={(city) => openSection("dates", city)}
+                onAlbum={() => openAlbum({})}
+                onTripAlbum={(trip, group) => openAlbum({ trip, group })}
+                onWish={(id) => setPanel("wish:" + id)}
+              />
+            </section>
           </>
         )}
         {(tab === "today" || tab === "atlas") && (
@@ -362,6 +359,7 @@ export default function Home({
           >
             <div className="shelf-heading">
               {tab === "today" ? <h1>两个人的日常</h1> : <h2>两个人的日常</h2>}
+              <TwoClocks />
             </div>
             {tab === "today" && (
               <a
@@ -383,6 +381,7 @@ export default function Home({
                 journal={journal}
                 onGift={() => setPanel("gift")}
                 onTheme={setTheme}
+                onToday={setToday}
                 onWishes={() => setPanel("wishes")}
                 onLetters={() => navigate("letters")}
               />
@@ -393,6 +392,7 @@ export default function Home({
         {tab === "trips" && (
           <div className="module-wrap">
             <Trips
+              albums={albums}
               initialName={tripDraft?.name}
               initialDestination={tripDraft?.destination}
               requestedTripId={section?.kind === "plan" || section?.kind === "trip" ? section.id : undefined}

@@ -4,7 +4,7 @@ import {
   CalendarDays,
   ChevronRight,
   Heart,
-  Stamp,
+  Feather,
   Cake,
   CalendarHeart,
   Settings2,
@@ -12,6 +12,7 @@ import {
 import type { Journal } from "@/lib/journal";
 import Dialog from "./Dialog";
 import { useShared } from "./useShared";
+import "./daily.css";
 
 type Settings = { birthday: string; meeting: string; zone: string };
 const initial: Settings = { birthday: "", meeting: "", zone: "Asia/Shanghai" };
@@ -76,12 +77,14 @@ export function LifeCards({
   journal,
   onGift,
   onTheme,
+  onToday,
   onWishes,
   onLetters,
 }: {
   journal: Journal;
   onGift: () => void;
   onTheme: (v: string) => void;
+  onToday?: (day: string) => void;
   onWishes: () => void;
   onLetters: () => void;
 }) {
@@ -114,6 +117,9 @@ export function LifeCards({
       .catch(() => {});
   }, []);
   const today = time ? dateInZone(time, data.value.zone) : "";
+  useEffect(() => {
+    if (today) onToday?.(today);
+  }, [today, onToday]);
   const day = today.slice(5),
     code =
       day && day === journal.birthday
@@ -183,10 +189,10 @@ export function LifeCards({
     );
   return (
     <>
-      <section className="quote-paper">
+      <section className="quote-paper" aria-label="每日情话">
         <div className="quote-top">
           <span className="kicker">
-            <span className="gold-rule" />
+            <Heart size={15} strokeWidth={1.5} aria-hidden="true" />
             每日情话
           </span>
           <button
@@ -195,16 +201,16 @@ export function LifeCards({
             title="写一句我们的情话"
             onClick={() => setCompose(true)}
           >
-            <Stamp size={17} />
+            <Feather size={16} strokeWidth={1.45} aria-hidden="true" /> 写一句
           </button>
         </div>
-        <p className={note?.[1] === "中文" ? "cn-quote" : ""}>
+        <p className={note?.[1] === "中文" || (translated && note?.[2]) ? "cn-quote" : ""}>
           {note ? (translated && note[2] ? note[2] : note[0]) : "…"}
         </p>
         <div className="quote-foot">
-          <span>{today ? today.replaceAll("-", " / ") : "　"}</span>
+          <time dateTime={today || undefined}>{today ? today.replaceAll("-", " . ") : "　"}</time>
           {note?.[2] && (
-            <button onClick={() => setTranslated(!translated)}>
+            <button aria-pressed={translated} onClick={() => setTranslated(!translated)}>
               {translated ? "查看原文" : "中文释义"} <ChevronRight size={12} />
             </button>
           )}
@@ -273,10 +279,10 @@ export function LifeCards({
           </form>
         </Dialog>
       )}
-      <section className="date-card">
+      <section className="date-card" aria-label="值得期待的日子">
         <div className="minor-heading">
           <h3>
-            <CalendarDays size={18} /> 值得期待的日子
+            <CalendarDays size={18} strokeWidth={1.5} aria-hidden="true" /> 值得期待的日子
           </h3>
           <button
             aria-label="编辑日期和身份设置"
@@ -294,6 +300,7 @@ export function LifeCards({
           .map((e) => (
             <div className="date-row" key={e.name}>
               <span>
+                <e.icon size={16} strokeWidth={1.5} aria-hidden="true" />
                 {e.name}
                 <small>
                   {(e.yearly ? e.date : e.date.slice(5)).replace("-", " / ")}
