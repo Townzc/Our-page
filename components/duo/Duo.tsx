@@ -11,7 +11,7 @@ import { Match, type Phase } from "./match";
 import { count, gear, type Side, type Sound } from "./game";
 import { stages } from "./routes";
 import { detail, digits, emptyBook, equipment, objective, readBook, record, timer } from "./guide";
-import { Chimes } from "./sound";
+import { Chimes, cueFor } from "./sound";
 import { paint, type Spark } from "./paint";
 import { token } from "./goods";
 import "./duo.css";
@@ -20,6 +20,7 @@ const controls = [
   ["KeyA", "KeyD", "KeyW", "KeyS"], ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"],
 ];
 const actions = ["left","right","jump","down"] as const;
+const muteKey = "atlas-duo-muted";
 type View = {
   phase: Phase; level: number; leg: number; hearts: number; online: boolean; stamps: number;
   guidance: string; tip: string; tools: string; time: string; notice: string;
@@ -80,7 +81,9 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
   function toggleSound() {
     mute.current=!mute.current;
     setMuted(mute.current);
-    if (!mute.current) {
+    try { localStorage.setItem(muteKey, String(mute.current)); } catch { /* Optional. */ }
+    if (mute.current) sound.current?.silence();
+    else {
       unlock();
       sound.current?.play("heart");
     }
@@ -92,6 +95,8 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     const chimes=new Chimes();
     sound.current=chimes;
+    try { mute.current = localStorage.getItem(muteKey) === "true"; } catch { /* Optional. */ }
+    setMuted(mute.current);
     const dust:Spark[]=[];
     let note="", expiry=0;
     function say(message:string, seconds=1.85) {
@@ -99,7 +104,10 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
       expiry=performance.now()+seconds*1000;
     }
     function pop(kind: Sound, x:number, y:number) {
-      if(!mute.current)chimes.play(kind);
+      if (!mute.current) {
+        const { hearts, section } = match.world;
+        chimes.play(cueFor(kind, count(hearts), section.scene === "fireworks"));
+      }
       if (kind==="checkpoint" || kind==="win" || kind==="start") dust.length=0;
       if (kind==="checkpoint") {
         const {level,leg}=match.world;
@@ -108,13 +116,18 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
       if (kind==="bubble")say("护盾接住你啦！");
       if (kind==="storm")say("碰到雨云了，等它飘开再过");
       if (kind==="water")say("别急，已收集的爱心还在");
-      if (reduced)return;
+      if (reduced || kind==="land") return;
       const win=kind==="win", fixed=win||kind==="checkpoint"||kind==="start";
-      const colors=kind==="water"||kind==="double"||kind==="bubble"?["#8dd9ef","#e0f1fc"]:["#ffe389","#ffa1b7","#fffcd0","#aeffe4"];
+      const blue=["blue","water","double","wing","shield","bubble"].includes(kind);
+      const pink=kind==="pink" || kind==="heart";
+      const colors=blue?["#8dd9ef","#e0f1fc"]:pink?["#ff819f","#fff3e2","#ffb8cc"]:["#ffe389","#ffa1b7","#fffcd0","#aeffe4"];
+      const sparkle=win || kind==="checkpoint" || kind==="stamp" || kind==="unlock" || kind==="ouch1" || kind==="ouch2";
       for(let i=0;i<(win?92:kind==="jump"?4:14);i++){
+        const heart=kind==="heart" && i===0;
         dust.push({x:win?Math.random()*480:x,y:win?0:y,
-          vx:(Math.random()-.5)*95,vy:win?Math.random()*55:-Math.random()*56,
-          life:win?1+Math.random()*1.5:.26+Math.random()*.25,color:colors[i%colors.length],screen:fixed});
+          vx:heart?0:(Math.random()-.5)*95,vy:heart?-91:win?Math.random()*55:-Math.random()*56,
+          shape:heart?"heart":sparkle&&i%4===0?"star":"dot",
+          life:heart?.58:win?1+Math.random()*1.5:.26+Math.random()*.25,color:colors[i%colors.length],screen:fixed});
       }
     }
     const match=new Match(side,pop);
@@ -139,6 +152,16 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
       const changed=w!==oldWorld;
       const justWon=phase==="won" && (oldPhase!=="won"||changed);
       if(justWon)wonAt=elapsed;
+      if (!mute.current) {
+        if (phase==="paused" && oldPhase==="play") {
+          chimes.silence(); chimes.play("pause");
+        } else if (phase==="play") {
+          if (oldPhase==="waiting" || oldPhase==="connecting") chimes.play("meet");
+          else if (oldPhase==="won" || (changed && oldPhase!=="menu" && oldWorld.section===section)) {
+            chimes.silence(); chimes.play("start");
+          } else if (oldPhase==="paused") chimes.play("resume");
+        }
+      }
       if(changed){
         lamps=items=0;
         stamps=w.stamps;
@@ -234,11 +257,15 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
       window.removeEventListener("blur",release);
       window.removeEventListener("pagehide",goodbye);
       document.removeEventListener("fullscreenchange",screenChange);
-      match.leave();chimes.close();box.close();game.current=null;
+      match.leave();chimes.close();box.close();game.current=null;sound.current=null;
     };
   },[side]);
 
   function select(i:number, station?:number) {
+    if (menu && !mute.current) {
+      unlock();
+      sound.current?.play("select");
+    }
     const ch=book.chapters[i];
     const index=station??(ch.best?0:ch.checkpoint);
     game.current?.choose(i,index,ch.carry[index],ch.times[index]);
@@ -246,6 +273,7 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
   function exit(){
     if(menu)onClose();
     else {
+      sound.current?.silence();
       game.current?.leave();
       select(level,won?0:leg);
     }
@@ -280,7 +308,7 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
               <button title="暂停或继续 (P)" aria-label={paused ? "继续" : "暂停"}
                 onClick={pause}>{paused ? <Play size={18}/> : <Pause size={18}/>}</button>
             </>}
-            <button title="游戏音效" aria-label={muted ? "开启游戏音效" : "关闭游戏音效"} onClick={toggleSound}>
+            <button title={muted ? "开启游戏音效" : "关闭游戏音效"} aria-label={muted ? "开启游戏音效" : "关闭游戏音效"} onClick={toggleSound}>
               {muted ? <VolumeX size={18}/> : <Volume2 size={18}/>}
             </button>
             {fullscreenEnabled && <button className="duo-max" title="全屏" aria-label={full ? "退出全屏" : "全屏"}
@@ -313,7 +341,7 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
             <div className="duo-tip-title"><Lightbulb/>过关提示 · {section.name}</div>
             <h2>{view.guidance}</h2>
             <p>{view.tip}</p>
-            <p className="duo-rules">按 S 或 ↓ 下穿平台，点亮路灯可以就近复活。<br/>
+            <p className="duo-rules">可以踩着对方的头借力跳。按 S 或 ↓ 下来或穿过平台。<br/>
               {stage.souvenir}可以顺路收集。集齐三颗心，两人站到信封下。</p>
             <button className="duo-btn" onClick={pause}><Play/>继续闯关</button>
           </div>}

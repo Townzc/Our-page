@@ -228,6 +228,12 @@ body:has(.duo-dialog[open]) { overflow: hidden }
   .duo-stages small { display: none }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .duo-hud i.lit { animation: duo-heartbeat .42s ease-out }
+  @keyframes duo-heartbeat {
+    28% { transform: scale(1.44); background-color: #fff6c6 }
+    59% { transform: scale(.9) }
+    77% { transform: scale(1.12) }
+  }
   .duo-message, .duo-pause > * { animation: duo-rise 260ms ease-out }
   .duo-hud { animation: duo-rise 180ms ease-out }
   @keyframes duo-rise {

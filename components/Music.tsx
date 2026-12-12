@@ -13,11 +13,11 @@ export function cueBirthdayMusic(cue: BirthdayCue) {
 }
 
 export default function Music({
-  canImport, initialSoundtrack,
-}: { canImport: boolean; initialSoundtrack: boolean | null }) {
+  canImport, initialSoundtrack, gameActive,
+}: { canImport: boolean; initialSoundtrack: boolean | null; gameActive: boolean }) {
   const [voiceActive, setVoiceActive] = useState(false);
   const [birthdayActive, setBirthdayActive] = useState(false);
-  const interrupted = voiceActive || birthdayActive;
+  const interrupted = voiceActive || birthdayActive || gameActive;
 
   useEffect(() => {
     let audio: AudioContext | null = null;

@@ -1,4 +1,6 @@
-import { blankInput, newWorld, step, type Effect, type Player, type Side } from "./game";
+import {
+  blankInput, headBump, headHeight, headRadius, newWorld, setLights, step, syncLoot, type Effect, type Player, type Side,
+} from "./game";
 import { stages } from "./routes";
 import { joinRoom } from "./room";
 
@@ -7,6 +9,7 @@ type Action = "restart" | "next" | "pause" | "resume";
 type Snapshot = {
   leg: number; stamps: number; items: number; elapsed: number; charge: number; together: number;
   lamp: number; shieldUsed: boolean; respawn: number; jumps: number; trail: number;
+  onHead?: number | null;
   side: Side; session: string; round: string; level: number; state: "play" | "paused" | "won";
   x: number; y: number; vx: number; vy: number; face: 1 | -1; floor: number;
   hearts: number; lights: number; time: number; command?: Action; request?: string; ack?: string; leaving?: boolean;
@@ -27,6 +30,7 @@ function isSnapshot(value: unknown): value is Snapshot {
     Number.isInteger(p.jumps) && p.jumps >= 0 && p.jumps <= 3 &&
     (p.lamp === 0 || (Number.isInteger(p.lamp) && section.tiles[p.lamp]?.kind === "lamp")) &&
     typeof p.shieldUsed === "boolean" &&
+    (p.onHead == null || (p.floor === -1 && Number.isFinite(p.onHead) && Math.abs(p.onHead) <= headRadius)) &&
     Number.isInteger(p.floor) && p.floor >= -1 && p.floor < section.tiles.length &&
     (p.face === 1 || p.face === -1) &&
     [p.hearts,p.stamps,p.items].every(Number.isInteger) && [0,1,3].includes(p.lights) &&
@@ -77,6 +81,13 @@ export class Match {
     if (!this.pose) return this.world;
     const players = this.world.players.slice();
     players[1-this.side] = { ...players[1-this.side], ...this.pose };
+    // Interpolate a carried pair as a unit, never nudge the two hitboxes.
+    for (const id of [0,1]) {
+      const rider = players[id], base = players[1-id];
+      if (rider.onHead !== null && base.floor >= 0 && !base.respawn) {
+        players[id] = { ...rider, x: base.x + rider.onHead, y: base.y - headHeight };
+      }
+    }
     return { ...this.world, players };
   }
 
@@ -137,10 +148,10 @@ export class Match {
   private send(leaving?: boolean) {
     if (!this.room || this.network !== "online") return;
     const { time, level, leg, hearts, lights, players, stamps, items, charge, elapsed, together } = this.world;
-    const { x, y, vx, vy, face, floor, lamp, shieldUsed, respawn, jumps, trail } = players[this.side];
+    const { x, y, vx, vy, face, floor, onHead, lamp, shieldUsed, respawn, jumps, trail } = players[this.side];
     const packet: Snapshot = {
       side: this.side, session: this.session, round: this.round, level, state: this.state,
-      leg, stamps, items, charge, elapsed, together, lamp, shieldUsed, respawn, jumps, trail,
+      leg, stamps, items, charge, elapsed, together, onHead, lamp, shieldUsed, respawn, jumps, trail,
       x, y, vx: Math.round(vx), vy: Math.round(vy), face, floor,
       time, hearts, lights, ...this.pending, ack: this.ack, peer: this.peer, leaving,
     };
@@ -163,19 +174,16 @@ export class Match {
     if (this.side === 1) {
       if (this.pending && p.ack === this.pending.request) this.pending = undefined;
       if (p.round !== this.round) {
-        const advanced = this.round && p.level === this.world.level && p.leg === this.world.leg + 1;
+        const advanced = !joined && this.round && p.level === this.world.level && p.leg === this.world.leg + 1;
         this.choose(p.level, p.leg, p.stamps, p.elapsed);
         this.round = p.round;
         if (advanced) this.effect("checkpoint", 240, 110);
       }
       if (p.state !== this.state) {
         this.release();
-        if (p.state === "won") this.effect("win", 240, 100);
+        if (!joined && p.state === "won") this.effect("win", 240, 100);
         this.state = p.state;
       }
-      // Only the host resolves gates. Never infer a latch from an interpolated pose.
-      if (p.lights > this.world.lights) this.effect("light", p.x, p.y);
-      this.world.lights = p.lights;
       this.world.charge = p.charge;
       this.world.together = p.together;
       if (Math.abs(this.world.time - p.time) > .28 || p.state !== "play") this.world.time = p.time;
@@ -190,19 +198,23 @@ export class Match {
     }
     if (p.level !== this.world.level || p.leg !== this.world.leg) return;
     const actor = this.world.players[p.side];
+    // Restore a session silently. Only changes during play should ring.
+    const feedback = !joined && this.state === "play" ? this.effect : undefined;
+    if (feedback && p.onHead != null && actor.onHead === null) headBump(this.world, this.side, feedback);
+    if (p.lamp && p.lamp !== actor.lamp) {
+      const lamp = this.world.section.tiles[p.lamp];
+      feedback?.("lamp", lamp.x, lamp.y - 20);
+    }
     if (!this.pose || Math.hypot(actor.x - p.x, actor.y - p.y) > 55) {
       this.pose = { x: p.x, y: p.y };
     }
     Object.assign(actor, {
       x: p.x, y: p.y, vx: p.vx, vy: p.vy, face: p.face, floor: p.floor, lamp: p.lamp,
-      jumps: p.jumps, shieldUsed: p.shieldUsed, respawn: p.respawn, trail: p.trail,
+      jumps: p.jumps, onHead: p.onHead ?? null, shieldUsed: p.shieldUsed, respawn: p.respawn, trail: p.trail,
     });
-    if (p.hearts & ~this.world.hearts) this.effect("heart", p.x, p.y - 20);
-    if (p.items & ~this.world.items) this.effect("item",p.x,p.y-20);
-    if (p.stamps & ~this.world.stamps) this.effect("stamp",p.x,p.y-20);
-    this.world.hearts |= p.hearts & ((1 << this.world.section.heartCount) - 1);
-    this.world.items |= p.items & 31;
-    this.world.stamps |= p.stamps & ((2 << p.leg)-1);
+    syncLoot(this.world, p, feedback);
+    // Only the host resolves gates. Ring the keys before their shared chord.
+    if (this.side === 1) setLights(this.world, p.lights, feedback);
     if (joined) this.send();
   }
 
@@ -225,6 +237,7 @@ export class Match {
     }
     if (this.phase !== "play") return;
     const { lights, hearts, items, stamps: beforeStamps } = this.world;
+    const onHead = this.world.players[this.side].onHead;
     const finished = step(this.world, this.inputs, dt, this.effect, this.online ? this.side : undefined);
     if (finished && (!this.online || this.side === 0)) {
       const { level, leg, stamps, elapsed, time } = this.world;
@@ -238,7 +251,7 @@ export class Match {
       }
       this.send();
     } else if (this.online && (lights !== this.world.lights || hearts !== this.world.hearts ||
-          items !== this.world.items || beforeStamps !== this.world.stamps)) {
+          items !== this.world.items || beforeStamps !== this.world.stamps || onHead !== this.world.players[this.side].onHead)) {
       // Let the partner use a new bridge or an extra jump immediately, even
       // when the player holding a plate is otherwise standing still.
       this.send();

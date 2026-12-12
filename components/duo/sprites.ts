@@ -75,6 +75,7 @@ const heads = [
 ];
 
 const eyes = pixels(["##.....##", "w#.....w#", "##.....##", "bb.....bb"]);
+const squint = pixels(["##.......##", "..##...##..", "##.......##"]);
 const pupils = pixels(["##.....##", "w#.....w#", "##.....##"]);
 const blink = pixels(["##.....##"]);
 const smile = pixels([".#.......#.", "#.#.....#.#"]);
@@ -126,7 +127,7 @@ const raised = [
 
 export function drawSprite(
   ctx: CanvasRenderingContext2D, who: 0 | 1, x: number, y: number,
-  facing: -1 | 1, action: Pose, time: number,
+  facing: -1 | 1, action: Pose, time: number, ouch = false,
 ) {
   const girl = who === 1;
   const walk = action === "walk";
@@ -152,7 +153,11 @@ export function drawSprite(
   tops[who](ctx, 7, 17 + bob);
   if (!cheer && !fall) arms[who](ctx, 5, 19 + bob, rise ? -4 : stride);
   heads[who](ctx, 0, head - (girl ? 0 : 1));
-  if (cheer) smile(ctx, 8, head + 10);
+  if (ouch) {
+    squint(ctx, 8, head + 10);
+    ctx.fillStyle = "#a04756";
+    ctx.fillRect(12, head + 15, 3, 2);
+  } else if (cheer) smile(ctx, 8, head + 10);
   else if (wink) blink(ctx, 9, head + 12);
   else if (girl) pupils(ctx, 9, head + 10);
   else eyes(ctx, 9, head + 10);

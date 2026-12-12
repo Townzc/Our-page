@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  allHearts, arrived, blankInput, gear, locked, newWorld, ready, shielded, solid, step, surface,
+  allHearts, arrived, blankInput, count, gear, headHeight, locked, newWorld, ready, setLights, shielded,
+  solid, step, surface, syncLoot,
 } from "../components/duo/game.ts";
+import { cueFor } from "../components/duo/sound.ts";
 import { stages } from "../components/duo/routes.ts";
 
 const tick = 1/120;
@@ -58,10 +60,16 @@ for (const stage of stages) {
       for (const [duration, a, b=a] of routes[section.scene]) {
         for (let t=0; t<duration && !cleared; t++) {
           const inputs = [a,b].map((target,i)=>steer(w,w.players[i],target,t));
-          cleared = step(w,inputs,tick,s=>effects.push(s));
+          cleared = step(w,inputs,tick,s=>effects.push(cueFor(s,count(w.hearts),false)));
         }
       }
       assert.ok(!effects.some(s=>["water","storm","bubble"].includes(s)), "No respawns");
+      assert.deepEqual(effects.filter(s=>s.startsWith("heart")), ["heart","heart2","heart3"]);
+      assert.equal(effects.filter(s=>s==="stamp").length,1);
+      assert.equal(effects.filter(s=>s==="unlock").length,section.rule==="path"?0:1);
+      for (const item of Object.keys(gear)) {
+        assert.equal(effects.filter(s=>s===item).length,Number(!!(w.items & gear[item])));
+      }
       assert.equal(w.stamps, 1<<leg);
       assert.equal(w.hearts, allHearts(section));
       assert.equal(w.lights, locked);
@@ -81,7 +89,8 @@ test("按住不连跳，空中只能再跳一次，捡到羽毛后可以三段�
       step(w,keys,tick,s=>effects.push(s));
     }
     assert.equal(effects.filter(s=>s==="jump").length,1);
-    assert.equal(effects.filter(s=>s==="double").length,wing?2:1);
+    assert.equal(effects.filter(s=>s==="double").length,1);
+    assert.equal(effects.filter(s=>s==="triple").length,Number(wing));
   }
 });
 
@@ -168,4 +177,131 @@ test("闪光台定时消失，小船能带两人移动，按下可穿过",()=>{
   step(w,inputs,tick,noop);
   assert.equal(w.players[1].floor,-1);
   assert.ok(w.players[0].floor>0);
+});
+
+test("联机合并同一批爱心和钥匙，每件只响一次，重新加入不补播",()=>{
+  const w=newWorld(stages[0],1);
+  const notes=[], play=(s,x)=>notes.push([cueFor(s,count(w.hearts),false),x]);
+  const packet={leg:1,hearts:5,items:3,stamps:2};
+  for (let i=0;i<3;i++) {
+    syncLoot(w,packet,play);
+    setLights(w,locked,play);
+  }
+  assert.deepEqual(notes.map(n=>n[0]),["heart","blue","pink","stamp","heart2","unlock"]);
+  assert.equal(notes[0][1],w.section.tiles[1].x);
+  assert.equal(notes.at(-1)[1],w.section.tiles.find(t=>t.kind==="gate").x);
+  syncLoot(w,{...packet,hearts:7},play);
+  assert.equal(notes.at(-1)[0],"heart3");
+  const restored=newWorld(stages[0],1);
+  syncLoot(restored,packet);
+  setLights(restored,locked);
+  syncLoot(restored,packet,play);
+  setLights(restored,locked,play);
+  assert.equal(notes.length,7);
+  assert.equal(cueFor("win",3,false),"win");
+  assert.equal(cueFor("win",3,true),"finale");
+});
+
+function runTicks(w,ticks,inputs=idle(),effects=[]) {
+  for(let t=0;t<ticks;t++)step(w,inputs,tick,s=>effects.push(s));
+  return effects;
+}
+
+test("边缘完全重合、从侧面穿过都不会推走同伴",()=>{
+  const w=newWorld(stages[0]), [a,b]=w.players;
+  b.x=103;
+  const inputs=idle();
+  inputs[0].right=true;
+  runTicks(w,74,inputs);
+  assert.ok(a.x>b.x+4);
+  assert.equal(b.x,103);
+  assert.equal(b.floor,0);
+  assert.equal(b.ouch,0);
+  place(w,0,w.section.tiles[0]);
+  a.x=b.x;
+  const effects=runTicks(w,100);
+  assert.deepEqual(effects,[]);
+  assert.ok(w.players.every(p=>p.floor===0&&p.x===103&&p.onHead===null));
+});
+
+function stack(w,top) {
+  const p=w.players[top], base=w.players[1-top];
+  p.x=base.x;
+  const keys=idle();
+  keys[top].jump=true;
+  const effects=runTicks(w,1,keys);
+  runTicks(w,70,idle(),effects);
+  assert.equal(p.onHead,null,"上升及刚开始下降时不判定");
+  runTicks(w,36,idle(),effects);
+  assert.equal(p.onHead,0);
+  assert.equal(base.y-p.y,headHeight);
+  assert.ok(base.ouch>0);
+  return effects;
+}
+
+test("互踩只在落下瞬间触发对应角色的喊声，能跟着走、下到同一处、再借力跳",()=>{
+  for(const top of [0,1]){
+    const w=newWorld(stages[0]), p=w.players[top], base=w.players[1-top];
+    base.x=49;
+    const effects=stack(w,top);
+    runTicks(w,201,idle(),effects);
+    assert.deepEqual(effects,["jump",top===0?"ouch2":"ouch1"]);
+    assert.equal(base.ouch,0);
+    const walk=idle(); walk[1-top].right=true;
+    runTicks(w,25,walk);
+    assert.ok(base.x>61);
+    assert.equal(p.x,base.x);
+    const down=idle(); down[top].down=true;
+    runTicks(w,65,down);
+    assert.equal(p.onHead,null);
+    assert.equal(p.floor,base.floor);
+    assert.equal(p.y,base.y);
+    stack(w,top);
+    const jump=idle(); jump[top].jump=true;
+    assert.deepEqual(runTicks(w,1,jump),["jump"]);
+    assert.equal(p.onHead,null);
+    assert.equal(p.jumps,1);
+    assert.ok(p.vy<0);
+  }
+});
+
+test("移动的小船上能稳稳叠站，下方离开平台后解除支撑",()=>{
+  for(const top of [0,1]){
+    const w=newWorld(stages[0]), boat=w.section.tiles.find(t=>t.kind==="buoy");
+    const p=w.players[top], base=w.players[1-top];
+    const deck=w.section.tiles.indexOf(boat);
+    place(w,0,boat);place(w,1,boat);
+    runTicks(w,40);
+    Object.assign(p,{floor:-1,y:base.y-headHeight-1,vy:220});
+    assert.ok(runTicks(w,2).includes(top===0?"ouch2":"ouch1"));
+    const dx=p.x-base.x;
+    assert.ok(Math.abs(dx)<1);
+    runTicks(w,164);
+    assert.ok(Math.abs(p.x-base.x-dx)<1e-9);
+    assert.equal(p.y,base.y-headHeight);
+    assert.equal(base.floor,deck);
+    const fall=idle();fall[1-top].down=true;
+    runTicks(w,4,fall);
+    assert.equal(p.onHead,null);
+    assert.equal(p.floor,-1);
+  }
+});
+
+test("一起跳和按住下落都不误踩，叠着到达信封也能过关",()=>{
+  const w=newWorld(stages[0]);
+  w.players[0].x=w.players[1].x;
+  const keys=idle();
+  keys[0].jump=true;keys[1].jump=true;
+  assert.ok(!runTicks(w,180,keys).some(s=>s.startsWith("ouch")));
+  keys[1].down=true;keys[1].jump=false;
+  runTicks(w,1,keys);
+  keys[1].jump=true;
+  assert.ok(!runTicks(w,130,keys).some(s=>s.startsWith("ouch")));
+  const end=w.section.goal;
+  place(w,0,end);place(w,1,end);
+  runTicks(w,1);
+  stack(w,0);
+  w.hearts=allHearts(w.section);
+  runTicks(w,58);
+  assert.ok(w.together>=.46);
 });

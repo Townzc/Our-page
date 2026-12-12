@@ -413,7 +413,7 @@ export default function Home({
           </div>
         )}
       </main>
-      <Music canImport={member === "a"} initialSoundtrack={initialSoundtrack} />
+      <Music canImport={member === "a"} initialSoundtrack={initialSoundtrack} gameActive={panel === "duo"} />
       <footer className="site-footer">
         <span>
           <Mark />

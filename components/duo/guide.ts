@@ -34,7 +34,7 @@ export function objective(w: World) {
 export function detail(w: World) {
   const s=w.section;
   if (ready(w)) {
-    return "右边发光的信封是终点。两个人都落在金色横线上，停留半秒就能过关。";
+    return "右边发光的信封是终点。两人站在金线上停留半秒，叠着也能过关。";
   }
   if (w.lights !== locked) return s.tip;
   const missing = s.tiles.filter(t=>t.heart && !(t.heart & w.hearts));

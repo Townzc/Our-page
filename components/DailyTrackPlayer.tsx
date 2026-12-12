@@ -129,6 +129,7 @@ export default function DailyTrackPlayer({
     if ((!available && fallback) || firstTapHandled.current) return;
     function onFirstTap(event: MouseEvent) {
       if (!event.isTrusted || event.button !== 0 || document.hidden) return;
+      if (event.target instanceof Element && event.target.closest(".duo-entry, .duo-dialog")) return;
       if (firstTapHandled.current) return;
       firstTapHandled.current = true;
       // The player has its own toggle. Never talk over a voice letter or a wish.

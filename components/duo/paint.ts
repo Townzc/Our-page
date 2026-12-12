@@ -227,9 +227,13 @@ export function cameras(world:World) {
   const clamp=(x:number)=>Math.round(Math.min(world.section.width-480,Math.max(0,x)));
   return [clamp(mid-offset),clamp(mid+offset)];
 }
-export type Spark = { x:number; y:number; vx:number; vy:number; life:number; color:string; screen:boolean };
+export type Spark = { x:number; y:number; vx:number; vy:number; life:number; color:string; screen:boolean; shape:"dot"|"star"|"heart" };
 function particles(c:Ctx, dust:Spark[], screen:boolean) {
-  for(const d of dust)if(d.screen===screen)r(c,d.color,d.x,d.y,2,2);
+  for (const d of dust) if (d.screen===screen) {
+    if (d.shape==="heart" && d.life>.12) heart(c,d.x,d.y);
+    else if (d.shape!=="dot") star(c,d.x,d.y,d.life>.22?2:1);
+    else r(c,d.color,d.x,d.y,2,2);
+  }
 }
 
 function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
@@ -274,13 +278,31 @@ function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
   }
 }
 
-function actors(c:Ctx,w:World,t:number){
+function speech(c:Ctx,x:number,y:number,dir:number){
+  const left=x+(dir===1?18:-82), top=Math.max(25,y-38);
+  r(c,ink,left-2,top+2,68,15);
+  r(c,ink,left,top,64,19);
+  r(c,"#fff5d6",left,top+2,64,15);
+  for (let i=0;i<6;i++){
+    const tx=x+dir*(13+i);
+    r(c,ink,tx,top+14-i,1,i+2);
+    if(i>=2)r(c,"#fff5d6",tx,top+16-i,1,i-1);
+  }
+  c.save();
+  c.font='bold 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+  c.fillStyle=ink;
+  c.fillText("嗷，好痛！",left+6,top+13);
+  c.restore();
+}
+
+function actors(c:Ctx,w:World,t:number,offset:number){
   const [a,b]=w.players;
-  const close=Math.abs(a.x-b.x)<21 && Math.abs(a.y-b.y)<25;
+  const close=!a.respawn && !b.respawn && Math.abs(a.x-b.x)<21 && Math.abs(a.y-b.y)<25;
+  const mid=Math.max(20,Math.min(w.section.width-20,(a.x+b.x)/2));
   w.players.forEach((p,id)=>{
     if (p.respawn>0) return;
     const side=id===0?0:1;
-    const x=Math.round(close?(a.x+b.x)/2+(id?10:-10):p.x), y=Math.round(p.y);
+    const x=Math.round(p.x), y=Math.round(p.y);
     if (p.floor>=0) r(c,"#301e4f88",x-7,y-1,14,2);
     if (shielded(w,p) || p.immune>0) {
       c.save();
@@ -296,13 +318,27 @@ function actors(c:Ctx,w:World,t:number){
         r(c,i%2?"#81eafc":"#fff3ce",x+dir*(8+i*2),y-i*2+(1-p.trail*4)*8,3,2);
       }
     }
-    const pose=p.floor===-1?(p.vy>0?"fall":"rise"):Math.abs(p.vx)>10?"walk":"idle";
-    drawSprite(c,side,x,y,p.face,pose,t);
-    if(y>49 && p.floor!==w.section.tiles.length-1) marker(c,x,y,id);
-    if(p.floor===-1) {
+    const airborne=p.floor===-1 && p.onHead===null;
+    const pose=airborne?(p.vy>0?"fall":"rise"):Math.abs(p.vx)>10?"walk":"idle";
+    c.save();
+    if (close && id===1) c.globalAlpha=.7+Math.abs(a.x-b.x)/70;
+    drawSprite(c,side,x,y,p.face,pose,t,p.ouch>.41);
+    c.restore();
+    if(airborne) {
       const n=(w.items & gear.wing?3:2)-Math.max(p.jumps,1);
       for(let i=0;i<n;i++) star(c,x-3*(n-1)+i*6,y+5,1);
     }
+  });
+  // Only the labels separate at close range. Both feet stay on their actual hitboxes.
+  w.players.forEach((p,id)=>{
+    if (p.respawn>0) return;
+    const x=Math.round(p.x), y=Math.round(p.y), dir=x-offset<392?1:-1;
+    if (y>49 && p.floor!==w.section.tiles.length-1) {
+      if (close) marker(c,Math.round(mid)+(id?10:-10),Math.round(Math.min(a.y,b.y)),id);
+      else if (w.players[1-id].onHead===null) marker(c,x,y,id);
+      else if (!p.ouch) marker(c,x+dir*23,y+12,id);
+    }
+    if (p.ouch>0) speech(c,x,y,dir);
   });
 }
 
@@ -320,7 +356,7 @@ export function paint(c:Ctx,w:World,t:number,postcard:boolean,won:boolean,dust:S
       r(c,"#1c0d3726",0,0,480,270);
       c.translate(-offset,0);
       sceneryItems(c,w,t,offset);
-      actors(c,w,t);
+      actors(c,w,t,offset);
       particles(c,dust,false);
       c.restore();
     };
