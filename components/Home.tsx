@@ -265,7 +265,7 @@ export default function Home({
               </a>
             ))}
           </nav>
-          <Music canImport={member === "a"} initialSoundtrack={initialSoundtrack} />
+          <div id="music-control" className="soundtrack-control" />
         </div>
       </header>
       <main id="main-content" tabIndex={-1}>
@@ -407,7 +407,7 @@ export default function Home({
           </div>
         )}
       </main>
-      <div id="music-credits" />
+      <Music canImport={member === "a"} initialSoundtrack={initialSoundtrack} />
       <footer className="site-footer">
         <span>
           <Mark />

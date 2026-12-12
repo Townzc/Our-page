@@ -7,6 +7,7 @@ export const recordingFrame = origin + "/player/?url=https%3A//api.soundcloud.co
   "&visual=true&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false";
 
 type Events = {
+  ready: () => void;
   playing: () => void;
   stopped: () => void;
   unavailable: () => void;
@@ -36,13 +37,23 @@ export function connectCastWidget(frame: HTMLIFrameElement, events: Events) {
   }
 
   function requestPlay() {
+    if (!ready || interrupted) return;
     pending = true;
-    if (!ready) return;
     window.clearTimeout(timeout);
     // PLAY may be immediately followed by PAUSE on a blocked stream.
     // Only actual progress counts. Never open a popup on a background attempt.
     timeout = window.setTimeout(unavailable, 8500);
     send("play");
+  }
+
+  function connect() {
+    if (ready) return;
+    window.clearTimeout(loadTimeout);
+    ready = true;
+    for (const name of ["play", "playProgress", "pause", "finish", "error"]) {
+      send("addEventListener", name);
+    }
+    events.ready();
   }
 
   function receive(event: MessageEvent) {
@@ -51,23 +62,13 @@ export function connectCastWidget(frame: HTMLIFrameElement, events: Events) {
     try { message = JSON.parse(event.data); } catch { return; }
     switch (message?.method) {
       case "ready":
-        if (ready) break;
-        window.clearTimeout(loadTimeout);
-        ready = true;
-        for (const name of ["play", "playProgress", "pause", "finish", "error"]) {
-          send("addEventListener", name);
-        }
+        connect();
         send("getDuration");
-        // WebKit rejects a first play from an asynchronous READY callback.
-        // The next gesture can start playback directly without a stuck player.
-        if (pending) {
-          reset();
-          events.stopped();
-        }
         break;
       case "getDuration":
         // Don't silently substitute a regional preview for the cast recording.
         if (message.value > 0 && message.value < 240000) unavailable();
+        else if (message.value >= 240000) connect();
         break;
       case "play":
         if (interrupted) send("pause");
@@ -95,6 +96,8 @@ export function connectCastWidget(frame: HTMLIFrameElement, events: Events) {
   }
 
   window.addEventListener("message", receive);
+  // The server-rendered frame can be ready before React hydrates.
+  send("getDuration");
   return {
     get ready() { return ready; },
     play: requestPlay,
