@@ -85,6 +85,45 @@ async function pair(t, level=0, leg=2, mode="practice", badges=0) {
   return {host,guest,clients,net,tick,replay,count,sockets};
 }
 
+test("花果园白宫 · 联机共享羽毛和钥匙，桥头落脚点与高台同步",async t=>{
+  const {clients,net,tick,count}=await pair(t,1,2,"route");
+  net.delay=10;
+  clients.forEach((m,i)=>m.fire(i,true));
+  // Drive each client independently, with the room relaying the actual pickups.
+  function move(ticks,a,b=a) {
+    for(let n=0;n<ticks;n++){
+      clients.forEach((m,i)=>{
+        const [target,...jumps]=i ? b : a;
+        const {players,section}=m.world;
+        const dx=section.tiles[target].x-players[i].x;
+        const input=m.inputs[i];
+        input.left=dx < -4;
+        input.right=dx > 4;
+        input.jump=jumps.includes(n);
+      });
+      tick();
+    }
+  }
+  move(165,[1,0,48]);
+  move(196,[2,0,48,97],[3,0]);
+  move(231,[4,0,48,97]);
+  move(209,[5,0,48,97]);
+  move(145,[7]);
+  for(const {world:w} of clients){
+    assert.equal(w.lights,3);
+    assert.equal(w.hearts,3);
+    assert.ok(w.players.every(p=>p.lamp===7 && p.floor===7));
+  }
+  move(235,[6,0,24,48],[6,12,48,84]);
+  clients.forEach(({world:w},i)=>{
+    assert.ok(w.players.every(p=>p.floor===6 || p.onHead!==null));
+    assert.equal(w.hearts,7);
+    assert.equal(count(i,"heart"),3);
+    assert.equal(count(i,"wing"),1);
+    assert.equal(count(i,"water"),0);
+  });
+});
+
 // Seed one incoming projectile and let fightStep resolve collision and damage.
 function hit(host,id) {
   const p=host.world.players[id];

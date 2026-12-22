@@ -1,4 +1,5 @@
 import { drawScenery } from "./scenery";
+import { palaceClimb } from "./guide";
 import { drawHug, drawSprite } from "./sprites";
 import {
   cloud, collected, dashCooldown, gear, locked, pulse, ready, shielded, solid, surface, type World,
@@ -395,6 +396,17 @@ function sceneryItems(c:Ctx, w:World, time:number, offset:number) {
   const visible=(x:number)=>x>=offset-110&&x<offset+590;
   for(const tile of tiles)if(visible(tile.x))platform(c,tile,w);
   if(w.arena)return;
+  const climb=palaceClimb(w);
+  if(climb && visible(climb.x)){
+    // Three pixel chevrons line up the takeoff with the heart, even in split screen.
+    for(let row=0;row<3;row++){
+      const y=climb.y+30+row*11;
+      for(const outline of [true,false])for(let i=-5;i<=5;i++){
+        const pad=outline?1:0;
+        r(c,outline?ink:["#fff9d6","#ffdf83","#ffae57"][row],climb.x+i-pad,y+Math.abs(i)-pad,1+pad*2,2+pad*2);
+      }
+    }
+  }
   if(!w.lights && visible(barrier)) {
     const y=tiles.find(tile=>tile.kind==="gate")!.y-45;
     for(let v=0;v<268;v+=8) {

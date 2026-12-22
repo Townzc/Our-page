@@ -36,6 +36,27 @@ export function battleTip(f:Battle) {
 export const digits = (n: number) => String(n).padStart(2,"0");
 export const timer = (seconds: number) => digits(Math.floor(seconds/60)) + ":" + digits(Math.floor(seconds%60));
 
+const featherHint = {
+  title: "先捡起点右边草台上的蓝羽毛",
+  text: "用二段跳上第一块草台，走到蓝羽毛下。只要一人捡到，两个人就都能三段跳。接着 1P 拿升降台上的蓝钥匙，2P 拿下方的粉钥匙。",
+};
+const climbHint = {
+  title: "在箭头下原地跳三次，快到顶点再按",
+  text: "过桥走到第一盏路灯下，松开左右键。1P 用 W，2P 用 ↑。按一下起跳，松开，快到最高点再按第二下、第三下。没跳上去，落回灯下就能再试。",
+};
+
+export function palaceClimb(w: World) {
+  if (w.section.scene !== "palace" || w.arena || w.lights !== locked || !(w.items & gear.wing)) return;
+  const top = w.section.tiles.findLast(tile => tile.heart);
+  if (top && !(w.hearts & top.heart)) return top;
+}
+
+function palaceHint(w: World) {
+  if (w.section.scene !== "palace" || w.arena) return;
+  if (!(w.items & gear.wing)) return featherHint;
+  if (palaceClimb(w) && (count(w.hearts) === 2 || w.players.some(p => p.lamp))) return climbHint;
+}
+
 export function objective(w: World) {
   const { section: s, items, players, lights }=w;
   if (ready(w)) {
@@ -43,6 +64,8 @@ export function objective(w: World) {
     if (players.some(p=>arrived(w,p))) return "等另一半也站在信封下";
     return "爱心集齐！去右边的信封下碰头 →";
   }
+  const palace = palaceHint(w);
+  if (palace) return palace.title;
   if (lights !== locked) {
     if (w.charge > 0) return "站稳，等踏板变绿！";
     if (s.rule==="keys") {
@@ -68,6 +91,8 @@ export function detail(w: World) {
   if (ready(w)) {
     return "右边发光的信封是终点。两人站在金线上停留半秒，叠着也能过关。";
   }
+  const palace = palaceHint(w);
+  if (palace) return palace.text;
   if (w.lights !== locked) return s.tip;
   const missing = s.tiles.filter(t=>t.heart && !(t.heart & w.hearts));
   const first = missing[0];

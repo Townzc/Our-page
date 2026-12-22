@@ -10,7 +10,7 @@ import type { Member } from "../../lib/local";
 import { Match, type Phase } from "./match";
 import { count, gear, type Side, type Sound } from "./game";
 import { stages } from "./routes";
-import { battleHint, battleTip, detail, digits, emptyBook, equipment, objective, readBook, record, timer } from "./guide";
+import { battleHint, battleTip, detail, digits, emptyBook, equipment, objective, palaceClimb, readBook, record, timer } from "./guide";
 import { Chimes, cueFor } from "./sound";
 import { Soundtrack } from "./music";
 import { combatFX, paint, type Spark } from "./paint";
@@ -184,7 +184,8 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
     box.showModal();
     screen.focus({preventScroll:true});
     let frame=0, then=performance.now(), elapsed=0, carry=0, previous="";
-    let oldWorld=match.world, oldPhase=match.phase, lamps=0, items=0, stamps=0, wonAt=0, badges=0;
+    const lamps=[0,0];
+    let oldWorld=match.world, oldPhase=match.phase, items=0, stamps=0, wonAt=0, badges=0;
     const loop=(now:number)=>{
       const dt=Math.max(0,Math.min((now-then)/1000,.08));
       then=now;
@@ -223,7 +224,8 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
       if(changed){
         if(phase==="play" && oldPhase==="play")for(const key of held)match.fire(attacker(key),true);
         badges=w.badges;
-        lamps=items=0;
+        lamps.fill(0);
+        items=0;
         stamps=w.stamps;
         if(!leg||oldWorld.leg+1!==leg||oldWorld.level!==level||!running)note="";
         if(oldWorld.section===section || phase==="menu" || w.arena)dust.length=0;
@@ -232,11 +234,13 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
         journal=record(journal,w,justWon,match.fight.mode);
         setBook(journal);
       }
-      const lit=players.filter(p=>p.lamp).length;
       if(running){
-        if(lit>lamps) {
-          const who=lit===2?"两人都":players[0].lamp?"1P ":"2P ";
-          say(who+"点亮了路灯 · 失误后从这里出发");
+        if(players.some((p,i)=>p.lamp && p.lamp!==lamps[i])) {
+          const who=players[0].lamp===players[1].lamp?"两人都":players[0].lamp!==lamps[0]?"1P ":"2P ";
+          const climb=palaceClimb(w);
+          if(climb && players.some((p,i)=>p.lamp!==lamps[i] && section.tiles[p.lamp].x===climb.x))
+            say("已存档 · 走到箭头下，松开左右键再跳",1.25);
+          else say(who+"点亮了路灯 · 失误后从这里出发");
         }
         if(w.stamps!==stamps)say("收到了「"+stages[level].souvenir+"」！");
         if(w.badges!==badges && !w.arena){
@@ -252,7 +256,8 @@ export default function Duo({ member, onClose }: { member: Member; onClose: () =
           say(section.rule==="launch"?"双心台启动 · 腾空后再跳！":"机关开启 · 可以一起走了");
         }
       }
-      lamps=lit;items=w.items;stamps=w.stamps;badges=w.badges;
+      lamps[0]=players[0].lamp;lamps[1]=players[1].lamp;
+      items=w.items;stamps=w.stamps;badges=w.badges;
       oldWorld=w;oldPhase=phase;oldLights=w.lights;
       const timed=match.fight.mode==="practice" || match.fight.mode==="rush";
       const time=timed && phase==="won" ? seconds(w.elapsed+w.time) : timer(w.elapsed+w.time);

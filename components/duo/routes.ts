@@ -66,13 +66,14 @@ const chapters = [
         [716,113,45,"stone","stamp"], [741,222,50,"buoy","heart",27],
         [892,138,56], [1033,194,108],
       ]),
-      section("palace", "花果园白宫", "keys", "蓝钥匙在升降台，粉钥匙在下方。蓝色羽毛能让两个人每次起跳都多跳一次，连跳三次登上白宫。", [
+      section("palace", "花果园白宫", "keys", "先拿蓝羽毛，两人都能三段跳。1P 去升降台拿蓝钥匙，2P 在下方拿粉钥匙。过桥后在路灯下原地起跳。", [
         [54,215,108], [181,147,59,"stone","wing"], [318,112,54,"lift","blue",25],
         [310,222,55,"stone","pink"], [427,162,67,"stone","heart"],
-        [552,222,78,"gate","heart"], [676,81,48,"stone","heart"],
-        [796,134,62,"lamp"], [854,218,43,"stone","stamp"],
+        // The bridge meets the lamp deck. A missed triple jump lands back at the takeoff point.
+        [552,222,80,"gate","heart"], [664,102,80,"stone","heart"],
+        [664,222,144,"lamp"], [796,134,62,"lamp"], [854,218,43,"stone","stamp"],
         [946,114,54,"buoy",undefined,22], [1112,156,110],
-      ], [[755,156,0,62,1.5]]),
+      ], [[758,156,0,62,1.5]]),
     ],
   },
   {

@@ -22,7 +22,7 @@ const routes = {
   quay: [[166,1],[226,2,3],[169,4],[196,5],[154,6],[131,7],[153,8],[151,9],[206,10]],
   tower: [[158,1],[201,2],[160,null,3],[166,null,4],[188,null,5],[160,3,null],[166,4,null],[155,5,null],[155,6],[143,7],[162,8],[211,9]],
   twins: [[150,1],[173,2],[236,3],[116,[4,15,36,84]],[141,5],[161,6],[163,7],[149,8],[231,9]],
-  palace: [[158,1],[162,2,[3,0,0]],[231,4],[209,5],[197,6],[206,7],[209,8],[215,9],[260,10]],
+  palace: [[158,1],[162,2,[3,0,0]],[231,4],[209,5],[197,6],[206,8],[209,9],[215,10],[260,11]],
   wukang: [[161,1],[189,2],[203,[3,0,69,118]],[180,null,4],[190,[5,0,0,85,134],5],[180,6],[142,7],[162,8],[189,[9,0,0,85,134],[9,0,11,82,131]],[239,10]],
   garden: [[167,1],[190,2],[153,null,3],[172,null,4],[198,null,5],[153,3,null],[172,4,null],[165,5,null],[155,6],[219,[7,30,41,126,175]],[140,8],[191,[9,0,0,71,120]],[219,10]],
   bund: [[164,1],[201,2,3],[151,4],[185,5],[141,6],[150,7],[149,8],[153,9],[161,10],[217,11]],
@@ -206,6 +206,70 @@ function runTicks(w,ticks,inputs=idle(),effects=[]) {
   for(let t=0;t<ticks;t++)step(w,inputs,tick,s=>effects.push(s));
   return effects;
 }
+
+function palaceBridge() {
+  const w=newWorld(stages[1],2);
+  const bridge=w.section.tiles.find(t=>t.kind==="gate");
+  const lamp=w.section.tiles.find(t=>t.kind==="lamp");
+  const high=w.section.tiles.findLast(t=>t.heart);
+  w.items=gear.wing|gear.blue|gear.pink;
+  w.lights=locked;
+  w.hearts=w.section.tiles.find(t=>t.heart).heart;
+  for(const side of [0,1])place(w,side,bridge);
+  runTicks(w,1);
+  const keys=idle(), effects=[];
+  function walkAndJump(ticks,rightFor,a,b=a) {
+    for(let t=0;t<ticks;t++){
+      for(const [i,taps] of [a,b].entries()){
+        keys[i].right=t<rightFor;
+        keys[i].jump=taps.some(at=>t>=at && t<at+5);
+      }
+      runTicks(w,1,keys,effects);
+    }
+  }
+  return {w,lamp,high,effects,walkAndJump};
+}
+
+test("花果园白宫 · 从桥中央向右跳，间隔 0.2 秒也能落上第三颗心的平台",()=>{
+  const {w,high,effects,walkAndJump}=palaceBridge();
+  walkAndJump(220,106,[0,24,48]);
+  assert.ok(w.players.every(p=>w.section.tiles[p.floor]===high));
+  assert.ok(ready(w));
+  assert.equal(effects.filter(s=>s==="triple").length,2);
+  assert.ok(!effects.includes("water"));
+});
+
+test("花果园白宫 · 走到灯下，抢跳能原地重试，两人按不同节奏也能上台",()=>{
+  for(const gap of [18,24,48,66]){
+    const {w,lamp,high,effects,walkAndJump}=palaceBridge();
+    walkAndJump(121,97,[]);
+    for(const p of w.players){
+      assert.equal(w.section.tiles[p.lamp],lamp);
+      assert.ok(Math.abs(p.x-high.x)<5);
+    }
+    walkAndJump(170,0,[0,11,22]);
+    assert.ok(w.players.every(p=>w.section.tiles[p.floor]===lamp));
+    assert.ok(!ready(w));
+    walkAndJump(270,0,[0,gap,2*gap],[29,69,109]);
+    assert.ok(w.players.every(p=>w.section.tiles[p.floor]===high || p.onHead!==null));
+    assert.ok(ready(w));
+    assert.equal(effects.filter(s=>s==="heart").length,1);
+    assert.ok(!effects.some(s=>s==="water" || s==="storm"));
+  }
+});
+
+test("花果园白宫 · 灯台落水后各自从灯下复活，保留羽毛、钥匙和爱心",()=>{
+  const {w,lamp,walkAndJump}=palaceBridge();
+  walkAndJump(121,97,[]);
+  const keys=idle(), hearts=w.hearts;
+  keys[0].down=keys[1].down=true;
+  runTicks(w,1,keys);
+  assert.equal(runTicks(w,110).filter(s=>s==="water").length,2);
+  assert.ok(w.players.every(p=>w.section.tiles[p.floor]===lamp && !p.respawn));
+  assert.equal(w.items,gear.wing|gear.blue|gear.pink);
+  assert.equal(w.hearts,hearts);
+  assert.equal(w.lights,locked);
+});
 
 test("边缘完全重合、从侧面穿过都不会推走同伴",()=>{
   const w=newWorld(stages[0]), [a,b]=w.players;
